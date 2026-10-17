@@ -1,4 +1,4 @@
-package de.flkaiser.moneybuster.domain
+package de.flkaiser.cloudsplit.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

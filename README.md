@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="MoneyBuster icon"/>
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="Cloudsplit icon"/>
 </p>
 
-# MoneyBuster for Android
+# Cloudsplit
 
-Shared budget manager for [Nextcloud Cospend](https://github.com/julien-nc/cospend-nc).
+Split shared expenses with friends, synced with [Nextcloud Cospend](https://github.com/julien-nc/cospend-nc).
 
-This is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/moneybuster) by Julien Veyssier (eneiluj),
+Cloudsplit is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/moneybuster) by Julien Veyssier (eneiluj),
 built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
 It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
 
@@ -29,6 +29,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 - [x] Project setup, Material 3 theme, settlement algorithm
 - [ ] Cospend API client, local database and offline sync
+- [x] Join screen: share link or manual entry (UI only, no server connection yet)
 - [ ] Join projects via link or QR code, bills list, add and edit bills
 - [ ] Balances, settlement plan, statistics, sharing
 - [ ] Nextcloud account login (Login Flow v2) and Nextcloud SSO
@@ -38,6 +39,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_projects_light.png" width="300" alt="Projects screen, light theme"/>
 <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_projects_dark.png" width="300" alt="Projects screen, dark theme"/>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_join_project.png" width="300" alt="Join project with a share link"/>
 
 ## :link: Requirements
 
@@ -72,7 +74,7 @@ It is originally a fork of [PhoneTrack-Android](https://gitlab.com/eneiluj/phone
 which is itself a fork of [Nextcloud Notes for Android](https://github.com/stefan-niedermann/nextcloud-notes).
 Many thanks to their developers!
 
-If you like MoneyBuster, consider [supporting the original author on Liberapay](https://liberapay.com/eneiluj/donate).
+If you like the app, consider [supporting the original author on Liberapay](https://liberapay.com/eneiluj/donate).
 
 ## :notebook: License
 

@@ -7,7 +7,7 @@ kotlin {
     jvmToolchain(21)
 
     android {
-        namespace = "de.flkaiser.moneybuster.shared"
+        namespace = "de.flkaiser.cloudsplit.shared"
         compileSdk = libs.versions.compileSdk.get().toInt()
         minSdk = libs.versions.minSdk.get().toInt()
         withHostTest {}
@@ -16,6 +16,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(libs.kotlinx.coroutines.core)
+            implementation(libs.ktor.http)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))

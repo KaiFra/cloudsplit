@@ -1,8 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MoneyBuster</string>
+    <string name="app_name">Cloudsplit</string>
     <string name="projects_title">Projects</string>
     <string name="projects_empty_title">No projects yet</string>
     <string name="projects_empty_text">Join a Cospend project with a share link or QR code, or log in with your Nextcloud account.</string>
     <string name="action_join_project">Join project</string>
+
+    <string name="action_back">Back</string>
+    <string name="action_join">Join</string>
+    <string name="action_paste">Paste</string>
+    <string name="action_clear">Clear</string>
+    <string name="action_show_password">Show password</string>
+    <string name="action_hide_password">Hide password</string>
+
+    <string name="join_title">Join project</string>
+    <string name="join_mode_link">Share link</string>
+    <string name="join_mode_manual">Enter manually</string>
+    <string name="join_link_hint">Paste the share link of a Cospend project. You find it in Cospend under the project\'s sharing settings.</string>
+    <string name="join_link_label">Share link</string>
+    <string name="join_link_invalid">This is not a Cospend share link</string>
+    <string name="join_server_label">Nextcloud server</string>
+    <string name="join_server_invalid">Enter a server address like cloud.example.com</string>
+    <string name="join_project_label">Project ID or share token</string>
+    <string name="join_password_label">Password</string>
+    <string name="join_password_optional_label">Password (if the share has one)</string>
+    <string name="join_password_none">None</string>
+    <string name="join_password_set">Set</string>
+    <string name="join_summary_title">Project to join</string>
+    <string name="join_insecure_warning">This server doesn\'t use HTTPS. Your data and password are sent unencrypted.</string>
+    <string name="join_not_implemented">Connecting to Cospend isn\'t built yet. It comes in the next update.</string>
 </resources>

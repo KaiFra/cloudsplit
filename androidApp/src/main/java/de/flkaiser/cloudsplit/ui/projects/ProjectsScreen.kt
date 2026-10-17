@@ -1,4 +1,4 @@
-package de.flkaiser.moneybuster.ui.projects
+package de.flkaiser.cloudsplit.ui.projects
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,8 +24,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import de.flkaiser.moneybuster.R
-import de.flkaiser.moneybuster.ui.theme.MoneyBusterTheme
+import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +77,7 @@ private fun EmptyProjects(modifier: Modifier = Modifier) {
 @Preview
 @Composable
 private fun ProjectsScreenPreview() {
-    MoneyBusterTheme(dynamicColor = false) {
+    CloudsplitTheme(dynamicColor = false) {
         ProjectsScreen(onJoinProject = {})
     }
 }

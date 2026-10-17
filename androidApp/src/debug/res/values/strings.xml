@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Distinct launcher name so debug builds are easy to tell apart from the original app. -->
-    <string name="app_name">MoneyBuster Dev</string>
+    <string name="app_name">Cloudsplit Dev</string>
 </resources>

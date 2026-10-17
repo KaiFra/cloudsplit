@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MoneyBuster"
+rootProject.name = "Cloudsplit"
 include(":shared", ":androidApp")
