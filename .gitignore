@@ -1,0 +1,19 @@
+# Old app, kept locally as read-only reference
+/legacy/
+
+# Gradle / Android
+.gradle/
+build/
+/local.properties
+*.apk
+*.aab
+captures/
+.kotlin/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
