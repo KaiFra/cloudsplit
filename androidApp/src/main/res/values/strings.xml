@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MoneyBuster</string>
+    <string name="projects_title">Projects</string>
+    <string name="projects_empty_title">No projects yet</string>
+    <string name="projects_empty_text">Join a Cospend project with a share link or QR code, or log in with your Nextcloud account.</string>
+    <string name="action_join_project">Join project</string>
+</resources>
