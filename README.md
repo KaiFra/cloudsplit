@@ -1,0 +1,79 @@
+<p align="center">
+  <img src="fastlane/metadata/android/en-US/images/icon.png" width="96" alt="MoneyBuster icon"/>
+</p>
+
+# MoneyBuster for Android
+
+Shared budget manager for [Nextcloud Cospend](https://github.com/julien-nc/cospend-nc).
+
+This is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/moneybuster) by Julien Veyssier (eneiluj),
+built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
+It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
+
+> **Work in progress:** the rewrite is in an early stage and not usable yet. See the roadmap below.
+
+What makes it different from other shared budget managers?
+
+Your projects live on a Nextcloud instance of your choice, so you decide where your data goes and keep your privacy.
+
+## :sparkles: Features
+
+* join Cospend projects with a share link, a QR code or your Nextcloud account
+* manage members and bills, even offline: changes sync when you are back online
+* see who owes whom and get a settlement plan with as few transfers as possible
+* project statistics per member and category
+* share projects as link or QR code
+* Material You: colors follow your wallpaper, with light and dark theme
+
+## :construction: Roadmap
+
+- [x] Project setup, Material 3 theme, settlement algorithm
+- [ ] Cospend API client, local database and offline sync
+- [ ] Join projects via link or QR code, bills list, add and edit bills
+- [ ] Balances, settlement plan, statistics, sharing
+- [ ] Nextcloud account login (Login Flow v2) and Nextcloud SSO
+- [ ] Polish, translations, F-Droid metadata
+
+## :eyes: Screenshots
+
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_projects_light.png" width="300" alt="Projects screen, light theme"/>
+<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_projects_dark.png" width="300" alt="Projects screen, dark theme"/>
+
+## :link: Requirements
+
+* Android >= 8.0 on an arm64 device
+* A Nextcloud instance with the [Cospend](https://apps.nextcloud.com/apps/cospend) app installed
+* To join a project you need either a Cospend share link or a Nextcloud account on that instance
+
+## :hammer_and_wrench: Build
+
+You need JDK 21 and the Android SDK (platform 37). Gradle is downloaded by the wrapper.
+
+```bash
+export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+export ANDROID_HOME=$HOME/Android/Sdk
+
+./gradlew :shared:testAndroidHostTest     # run tests
+./gradlew :androidApp:assembleDebug       # build the APK
+adb install androidApp/build/outputs/apk/debug/androidApp-debug.apk
+```
+
+Or open the project in Android Studio.
+
+The code is split into two modules:
+
+* `shared/`: Kotlin Multiplatform core (API client, database, sync, settlement math), so other platforms can be added later
+* `androidApp/`: the Android app with Jetpack Compose UI
+
+## :heart: Credits
+
+MoneyBuster was created by [Julien Veyssier](https://gitlab.com/eneiluj) together with [many contributors](https://gitlab.com/eneiluj/moneybuster/-/blob/master/AUTHORS.md).
+It is originally a fork of [PhoneTrack-Android](https://gitlab.com/eneiluj/phonetrack-android/),
+which is itself a fork of [Nextcloud Notes for Android](https://github.com/stefan-niedermann/nextcloud-notes).
+Many thanks to their developers!
+
+If you like MoneyBuster, consider [supporting the original author on Liberapay](https://liberapay.com/eneiluj/donate).
+
+## :notebook: License
+
+This project is licensed under the [GNU General Public License v3](LICENSE).
