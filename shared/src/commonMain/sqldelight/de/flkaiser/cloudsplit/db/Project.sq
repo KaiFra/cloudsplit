@@ -1,0 +1,51 @@
+-- A joined Cospend project, accessed through a share token.
+CREATE TABLE project (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    server_url TEXT NOT NULL,
+    token TEXT NOT NULL,
+    password TEXT NOT NULL,
+    name TEXT NOT NULL,
+    currency_name TEXT NOT NULL DEFAULT '',
+    access_level INTEGER NOT NULL DEFAULT 0,
+    -- Server timestamp of the last bill sync, sent as lastChanged for incremental syncs.
+    bills_last_changed INTEGER,
+    -- Local time of the last successful sync, epoch millis.
+    last_synced_at INTEGER,
+    UNIQUE (server_url, token)
+);
+
+selectById:
+SELECT * FROM project WHERE id = ?;
+
+selectByRemote:
+SELECT * FROM project WHERE server_url = ? AND token = ?;
+
+insert:
+INSERT INTO project (server_url, token, password, name, currency_name, access_level)
+VALUES (?, ?, ?, ?, ?, ?);
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+updateInfo:
+UPDATE project SET name = ?, currency_name = ?, access_level = ? WHERE id = ?;
+
+updateSynced:
+UPDATE project SET bills_last_changed = ?, last_synced_at = ? WHERE id = ?;
+
+delete:
+DELETE FROM project WHERE id = ?;
+
+-- Reimbursements (category -11) are not spending.
+summaries:
+SELECT
+    p.id,
+    p.name,
+    p.currency_name,
+    p.last_synced_at,
+    (SELECT COUNT(*) FROM member m WHERE m.project_id = p.id AND m.activated = 1) AS member_count,
+    (SELECT COUNT(*) FROM bill b WHERE b.project_id = p.id AND b.sync_state != 3) AS bill_count,
+    (SELECT TOTAL(b.amount) FROM bill b
+        WHERE b.project_id = p.id AND b.sync_state != 3 AND coalesce(b.category_id, 0) != -11) AS total_spent
+FROM project p
+ORDER BY p.name COLLATE NOCASE;

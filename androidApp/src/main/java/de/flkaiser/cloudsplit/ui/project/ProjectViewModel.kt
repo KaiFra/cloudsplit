@@ -1,0 +1,61 @@
+package de.flkaiser.cloudsplit.ui.project
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.flkaiser.cloudsplit.data.BillItem
+import de.flkaiser.cloudsplit.data.ProjectBalances
+import de.flkaiser.cloudsplit.data.ProjectDetails
+import de.flkaiser.cloudsplit.data.ProjectRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class SyncUiState(val refreshing: Boolean = false, val error: Throwable? = null, val left: Boolean = false)
+
+class ProjectViewModel(private val projectId: Long, private val repository: ProjectRepository) : ViewModel() {
+
+    val project: StateFlow<ProjectDetails?> = repository.observeProject(projectId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val bills: StateFlow<List<BillItem>?> = repository.observeBills(projectId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val balances: StateFlow<ProjectBalances?> = repository.observeBalances(projectId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _sync = MutableStateFlow(SyncUiState())
+    val sync: StateFlow<SyncUiState> = _sync.asStateFlow()
+
+    init {
+        refresh()
+    }
+
+    fun refresh() {
+        if (_sync.value.refreshing) return
+        _sync.update { it.copy(refreshing = true, error = null) }
+        viewModelScope.launch {
+            try {
+                repository.refresh(projectId)
+                _sync.update { it.copy(refreshing = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _sync.update { it.copy(refreshing = false, error = e) }
+            }
+        }
+    }
+
+    fun dismissError() = _sync.update { it.copy(error = null) }
+
+    fun leave() {
+        viewModelScope.launch {
+            repository.leave(projectId)
+            _sync.update { it.copy(left = true) }
+        }
+    }
+}

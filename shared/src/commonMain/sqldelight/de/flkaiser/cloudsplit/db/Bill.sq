@@ -1,0 +1,73 @@
+CREATE TABLE bill (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+    remote_id INTEGER,
+    payer_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+    amount REAL NOT NULL,
+    what TEXT NOT NULL,
+    comment TEXT NOT NULL DEFAULT '',
+    -- Unix seconds
+    timestamp INTEGER NOT NULL,
+    category_id INTEGER,
+    payment_mode_id INTEGER,
+    repeat TEXT NOT NULL DEFAULT 'n',
+    -- 0 synced, 1 added, 2 edited, 3 deleted locally
+    sync_state INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (project_id, remote_id)
+);
+
+CREATE INDEX bill_project_timestamp ON bill(project_id, timestamp);
+
+CREATE TABLE bill_ower (
+    bill_id INTEGER NOT NULL REFERENCES bill(id) ON DELETE CASCADE,
+    member_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+    PRIMARY KEY (bill_id, member_id)
+);
+
+selectRemote:
+SELECT id, remote_id, sync_state FROM bill WHERE project_id = ? AND remote_id IS NOT NULL;
+
+insert:
+INSERT INTO bill (project_id, remote_id, payer_id, amount, what, comment, timestamp, category_id, payment_mode_id, repeat)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+lastInsertRowId:
+SELECT last_insert_rowid();
+
+updateFromRemote:
+UPDATE bill
+SET payer_id = ?, amount = ?, what = ?, comment = ?, timestamp = ?, category_id = ?, payment_mode_id = ?, repeat = ?
+WHERE id = ?;
+
+deleteById:
+DELETE FROM bill WHERE id = ?;
+
+deleteOwers:
+DELETE FROM bill_ower WHERE bill_id = ?;
+
+insertOwer:
+INSERT OR IGNORE INTO bill_ower (bill_id, member_id) VALUES (?, ?);
+
+listForProject:
+SELECT
+    b.id,
+    b.what,
+    b.amount,
+    b.timestamp,
+    b.category_id,
+    b.sync_state,
+    m.name AS payer_name,
+    m.color AS payer_color,
+    c.icon AS category_icon,
+    (SELECT COUNT(*) FROM bill_ower o WHERE o.bill_id = b.id) AS ower_count
+FROM bill b
+JOIN member m ON m.id = b.payer_id
+LEFT JOIN category c ON c.project_id = b.project_id AND c.remote_id = b.category_id
+WHERE b.project_id = ? AND b.sync_state != 3
+ORDER BY b.timestamp DESC, b.id DESC;
+
+sharesForProject:
+SELECT b.id, b.payer_id, b.amount, o.member_id
+FROM bill b
+JOIN bill_ower o ON o.bill_id = b.id
+WHERE b.project_id = ? AND b.sync_state != 3;

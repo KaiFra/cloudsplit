@@ -1,5 +1,6 @@
 package de.flkaiser.cloudsplit.ui.join
 
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,6 +42,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +53,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -61,15 +65,34 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.link.ProjectLink
+import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.common.errorMessage
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun JoinProjectScreen(onBack: () -> Unit, viewModel: JoinProjectViewModel = viewModel()) {
+fun JoinProjectScreen(onBack: () -> Unit, onJoined: (projectId: Long) -> Unit) {
+    val container = appContainer()
+    val viewModel = viewModel { JoinProjectViewModel(container.repository) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val notYetMessage = stringResource(R.string.join_not_implemented)
+    val context = LocalContext.current
+    val alreadyJoinedMessage = stringResource(R.string.join_already_joined)
+
+    LaunchedEffect(state.joinedProjectId) {
+        val projectId = state.joinedProjectId ?: return@LaunchedEffect
+        if (state.alreadyJoined) Toast.makeText(context, alreadyJoinedMessage, Toast.LENGTH_SHORT).show()
+        onJoined(projectId)
+    }
+
+    val error = state.error
+    val errorText = error?.let { errorMessage(it) }
+    LaunchedEffect(error) {
+        if (errorText != null) {
+            snackbarHostState.showSnackbar(errorText, withDismissAction = true)
+            viewModel.dismissError()
+        }
+    }
 
     JoinProjectContent(
         state = state,
@@ -81,7 +104,7 @@ fun JoinProjectScreen(onBack: () -> Unit, viewModel: JoinProjectViewModel = view
         onServerChange = viewModel::setServer,
         onProjectIdChange = viewModel::setProjectId,
         onPasswordChange = viewModel::setPassword,
-        onJoin = { scope.launch { snackbarHostState.showSnackbar(notYetMessage) } },
+        onJoin = viewModel::join,
     )
 }
 
@@ -114,14 +137,19 @@ private fun JoinProjectContent(
         bottomBar = {
             Button(
                 onClick = onJoin,
-                enabled = state.result != null,
+                enabled = state.result != null && !state.joining,
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .imePadding()
                     .padding(16.dp),
             ) {
-                Text(stringResource(R.string.action_join))
+                if (state.joining) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.join_joining), Modifier.padding(start = 12.dp))
+                } else {
+                    Text(stringResource(R.string.action_join))
+                }
             }
         },
     ) { padding ->

@@ -1,0 +1,321 @@
+package de.flkaiser.cloudsplit.ui.project
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.data.BillItem
+import de.flkaiser.cloudsplit.data.MemberBalance
+import de.flkaiser.cloudsplit.data.ProjectBalances
+import de.flkaiser.cloudsplit.ui.common.Avatar
+import de.flkaiser.cloudsplit.ui.common.Format
+import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.common.errorMessage
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProjectScreen(projectId: Long, onBack: () -> Unit) {
+    val container = appContainer()
+    val viewModel = viewModel(key = "project-$projectId") { ProjectViewModel(projectId, container.repository) }
+    val project by viewModel.project.collectAsStateWithLifecycle()
+    val bills by viewModel.bills.collectAsStateWithLifecycle()
+    val balances by viewModel.balances.collectAsStateWithLifecycle()
+    val sync by viewModel.sync.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var confirmLeave by remember { mutableStateOf(false) }
+    val currency = project?.currencyName.orEmpty()
+
+    LaunchedEffect(sync.left) { if (sync.left) onBack() }
+
+    val error = sync.error
+    val errorText = error?.let { errorMessage(it) }
+    LaunchedEffect(error) {
+        if (errorText != null) {
+            snackbarHostState.showSnackbar(errorText, withDismissAction = true)
+            viewModel.dismissError()
+        }
+    }
+
+    Scaffold(
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            project?.lastSyncedAt?.let {
+                                Text(
+                                    stringResource(R.string.project_synced, Format.relativeTime(it)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_refresh)) },
+                                leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                                onClick = { menuOpen = false; viewModel.refresh() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_leave_project)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                                onClick = { menuOpen = false; confirmLeave = true },
+                            )
+                        }
+                    },
+                )
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { selectedTab = 0 },
+                        text = { Text(stringResource(R.string.tab_bills)) },
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { selectedTab = 1 },
+                        text = { Text(stringResource(R.string.tab_balances)) },
+                    )
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = sync.refreshing,
+            onRefresh = viewModel::refresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when (selectedTab) {
+                0 -> BillsTab(bills, currency)
+                else -> BalancesTab(balances, currency)
+            }
+        }
+    }
+
+    if (confirmLeave) {
+        AlertDialog(
+            onDismissRequest = { confirmLeave = false },
+            icon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+            title = { Text(stringResource(R.string.leave_title)) },
+            text = { Text(stringResource(R.string.leave_text)) },
+            confirmButton = {
+                TextButton(onClick = { confirmLeave = false; viewModel.leave() }) {
+                    Text(stringResource(R.string.action_leave))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun BillsTab(bills: List<BillItem>?, currency: String) {
+    when {
+        bills == null -> Unit
+        bills.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.bills_empty))
+        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
+            items(bills, key = { it.id }) { bill -> BillRow(bill, currency) }
+        }
+    }
+}
+
+@Composable
+private fun BillRow(bill: BillItem, currency: String) {
+    ListItem(
+        leadingContent = { Avatar(bill.payerName, bill.payerColor, emoji = bill.categoryIcon?.takeIf { it.isNotBlank() }) },
+        headlineContent = { Text(bill.what, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        supportingContent = {
+            Text(
+                stringResource(R.string.bill_paid_by, bill.payerName, Format.date(bill.timestamp)) + " · " +
+                    pluralStringResource(R.plurals.bill_owers, bill.owerCount.toInt(), bill.owerCount),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingContent = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (bill.pending) {
+                    Icon(
+                        Icons.Outlined.CloudOff,
+                        stringResource(R.string.bill_not_synced),
+                        Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(Format.money(bill.amount, currency), style = MaterialTheme.typography.titleSmall)
+            }
+        },
+    )
+}
+
+@Composable
+private fun BalancesTab(balances: ProjectBalances?, currency: String) {
+    if (balances == null) return
+    if (balances.members.isEmpty()) {
+        EmptyState(Icons.Outlined.TaskAlt, stringResource(R.string.balances_no_members))
+        return
+    }
+    val membersById = balances.members.associateBy { it.memberId }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(vertical = 8.dp),
+    ) {
+        SectionTitle(stringResource(R.string.balances_title))
+        balances.members.forEach { BalanceRow(it, currency) }
+
+        HorizontalDivider(Modifier.padding(vertical = 8.dp))
+        SectionTitle(stringResource(R.string.settlement_title))
+        if (balances.settlement.isEmpty()) {
+            ListItem(
+                leadingContent = { Icon(Icons.Outlined.TaskAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                headlineContent = { Text(stringResource(R.string.settlement_done)) },
+            )
+        }
+        balances.settlement.forEach { transfer ->
+            val from = membersById[transfer.fromMemberId]
+            val to = membersById[transfer.toMemberId]
+            ListItem(
+                leadingContent = { Avatar(from?.name.orEmpty(), from?.color) },
+                headlineContent = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(from?.name.orEmpty())
+                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.settlement_pays), Modifier.size(16.dp))
+                        Text(to?.name.orEmpty())
+                    }
+                },
+                trailingContent = {
+                    Text(Format.cents(transfer.amountCents, currency), style = MaterialTheme.typography.titleSmall)
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BalanceRow(member: MemberBalance, currency: String) {
+    val color = when {
+        member.balanceCents > 0 -> MaterialTheme.colorScheme.primary
+        member.balanceCents < 0 -> MaterialTheme.colorScheme.error
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    ListItem(
+        leadingContent = { Avatar(member.name, member.color) },
+        headlineContent = { Text(member.name) },
+        supportingContent = {
+            Text(
+                stringResource(
+                    when {
+                        member.balanceCents > 0 -> R.string.balance_gets_back
+                        member.balanceCents < 0 -> R.string.balance_owes
+                        else -> R.string.balance_even
+                    }
+                ) + if (!member.activated) " · " + stringResource(R.string.member_deactivated) else ""
+            )
+        },
+        trailingContent = {
+            Text(
+                (if (member.balanceCents > 0) "+" else "") + Format.cents(member.balanceCents, currency),
+                style = MaterialTheme.typography.titleSmall,
+                color = color,
+            )
+        },
+    )
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+    )
+}
+
+/** Scrollable so pull-to-refresh also works on empty screens. */
+@Composable
+private fun EmptyState(icon: ImageVector, text: String) {
+    Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(
+            Modifier.fillMaxWidth().padding(top = 96.dp, start = 32.dp, end = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Icon(icon, contentDescription = null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(text, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

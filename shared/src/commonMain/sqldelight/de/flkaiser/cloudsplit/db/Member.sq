@@ -1,0 +1,26 @@
+CREATE TABLE member (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+    remote_id INTEGER,
+    name TEXT NOT NULL,
+    weight REAL NOT NULL DEFAULT 1.0,
+    activated INTEGER AS kotlin.Boolean NOT NULL DEFAULT 1,
+    -- "#rrggbb"
+    color TEXT,
+    -- 0 synced, 1 added, 2 edited, 3 deleted locally
+    sync_state INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (project_id, remote_id)
+);
+
+selectByProject:
+SELECT * FROM member WHERE project_id = ? ORDER BY name COLLATE NOCASE;
+
+selectRemoteIds:
+SELECT id, remote_id FROM member WHERE project_id = ? AND remote_id IS NOT NULL;
+
+insert:
+INSERT INTO member (project_id, remote_id, name, weight, activated, color)
+VALUES (?, ?, ?, ?, ?, ?);
+
+updateFromRemote:
+UPDATE member SET name = ?, weight = ?, activated = ?, color = ? WHERE id = ? AND sync_state = 0;

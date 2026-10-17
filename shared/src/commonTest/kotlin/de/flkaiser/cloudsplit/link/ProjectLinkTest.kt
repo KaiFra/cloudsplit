@@ -56,6 +56,9 @@ class ProjectLinkTest {
         assertNull(ProjectLink.parse("https://cloud.example.com/index.php/apps/files"))
         assertNull(ProjectLink.parse("ihatemoney://ihatemoney.org/demo/demo"))
         assertNull(ProjectLink.parse("cospend://cloud.example.com/onlyone"))
+        // Cospend share tokens are 4-64 letters and digits.
+        assertNull(ProjectLink.parse("https://cloud.example.com/apps/cospend/s/my-project"))
+        assertNull(ProjectLink.parse("cospend://cloud.example.com/abc/pw"))
     }
 
     @Test
@@ -74,5 +77,6 @@ class ProjectLinkTest {
     fun manualRequiresProjectId() {
         assertEquals(ProjectLink("https://cloud.example.com", "trip", ""), ProjectLink.manual("cloud.example.com", " trip ", ""))
         assertNull(ProjectLink.manual("cloud.example.com", " ", "pw"))
+        assertNull(ProjectLink.manual("cloud.example.com", "not a token", "pw"))
     }
 }

@@ -11,7 +11,7 @@ import io.ktor.http.isSecure
  * Everything needed to access a Cospend project through its public API.
  *
  * @param serverUrl Nextcloud base URL without trailing slash, e.g. `https://cloud.example.com/nextcloud`.
- * @param projectId project id or share token.
+ * @param projectId share token of the project (Cospend's public API only accepts share tokens).
  * @param password project password, empty if the share has none.
  */
 data class ProjectLink(val serverUrl: String, val projectId: String, val password: String) {
@@ -20,6 +20,11 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
 
     companion object {
         private const val COSPEND_PATH = "/index.php/apps/cospend"
+
+        /** Same rule as Cospend's public API routes. */
+        private val TOKEN_REGEX = Regex("^[a-zA-Z0-9]{4,64}$")
+
+        fun isValidToken(token: String): Boolean = TOKEN_REGEX.matches(token)
 
         /**
          * Parses a share link. Supported formats:
@@ -40,8 +45,9 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
         /** Builds a link from manually entered values, or null if they are invalid. */
         fun manual(server: String, projectId: String, password: String): ProjectLink? {
             val serverUrl = normalizeServerUrl(server) ?: return null
-            if (projectId.isBlank()) return null
-            return ProjectLink(serverUrl, projectId.trim(), password)
+            val token = projectId.trim()
+            if (!isValidToken(token)) return null
+            return ProjectLink(serverUrl, token, password)
         }
 
         /** Adds `https://` if missing and strips trailing slashes and the Cospend app path. */
@@ -76,7 +82,9 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
             val server = URLBuilder(protocol = protocol, host = url.host, port = url.specifiedPort).apply {
                 encodedPath = basePath.joinToString("/", prefix = if (basePath.isEmpty()) "" else "/")
             }.buildString().trimEnd('/')
-            return ProjectLink(server, decode(projectId), decode(password))
+            val token = decode(projectId)
+            if (!isValidToken(token)) return null
+            return ProjectLink(server, token, decode(password))
         }
 
         private fun parseWebLink(url: Url): ProjectLink? {
@@ -87,7 +95,9 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
             val server = normalizeServerUrl(
                 URLBuilder(url).apply { encodedPath = "/" + parts.take(shareIndex).joinToString("/") }.buildString()
             ) ?: return null
-            return ProjectLink(server, decode(parts.last()), "")
+            val token = decode(parts.last())
+            if (!isValidToken(token)) return null
+            return ProjectLink(server, token, "")
         }
 
         private fun decode(segment: String): String = segment.decodeURLPart()

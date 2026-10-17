@@ -1,0 +1,104 @@
+package de.flkaiser.cloudsplit.api
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonObject
+
+// Field names follow Cospend's OpenAPI spec (openapi.json in julien-nc/cospend-nc).
+
+@Serializable
+internal class OcsEnvelope<T>(val ocs: OcsBody<T>)
+
+@Serializable
+internal class OcsBody<T>(val data: T)
+
+@Serializable
+internal class ErrorDto(val message: String? = null)
+
+@Serializable
+data class ProjectInfoDto(
+    val id: String,
+    val name: String,
+    @SerialName("currencyname") val currencyName: String? = null,
+    @SerialName("myaccesslevel") val myAccessLevel: Int = 0,
+    val members: List<MemberDto> = emptyList(),
+    @Serializable(with = CategoryMapSerializer::class)
+    val categories: Map<String, CategoryDto> = emptyMap(),
+    @Serializable(with = CategoryMapSerializer::class)
+    val paymentmodes: Map<String, CategoryDto> = emptyMap(),
+)
+
+@Serializable
+data class MemberDto(
+    val id: Long,
+    val name: String,
+    val weight: Double = 1.0,
+    val activated: Boolean = true,
+    val color: ColorDto? = null,
+)
+
+@Serializable
+data class ColorDto(val r: Int, val g: Int, val b: Int) {
+    fun toHex(): String = "#" + listOf(r, g, b).joinToString("") { it.coerceIn(0, 255).toString(16).padStart(2, '0') }
+}
+
+/** Categories and payment modes share one schema. */
+@Serializable
+data class CategoryDto(
+    val id: Long,
+    val name: String? = null,
+    val icon: String? = null,
+    val color: String? = null,
+    val order: Int = 0,
+)
+
+@Serializable
+data class BillsDto(
+    val timestamp: Long,
+    val allBillIds: List<Long> = emptyList(),
+    val bills: List<BillDto> = emptyList(),
+)
+
+@Serializable
+data class BillDto(
+    val id: Long,
+    val amount: Double,
+    val what: String,
+    val comment: String? = null,
+    val timestamp: Long,
+    @SerialName("payer_id") val payerId: Long,
+    val owerIds: List<Long> = emptyList(),
+    val repeat: String? = null,
+    @SerialName("categoryid") val categoryId: Long? = null,
+    @SerialName("paymentmodeid") val paymentModeId: Long? = null,
+    val deleted: Int = 0,
+)
+
+/** PHP encodes an empty associative array as `[]` instead of `{}`, so accept both. */
+internal object CategoryMapSerializer : KSerializer<Map<String, CategoryDto>> {
+    private val delegate = MapSerializer(String.serializer(), CategoryDto.serializer())
+    override val descriptor: SerialDescriptor = delegate.descriptor
+
+    override fun deserialize(decoder: Decoder): Map<String, CategoryDto> {
+        val json = decoder as JsonDecoder
+        return when (val element = json.decodeJsonElement()) {
+            is JsonObject -> json.json.decodeFromJsonElement(delegate, element)
+            is JsonArray -> element.associate { item ->
+                val category = json.json.decodeFromJsonElement(CategoryDto.serializer(), item)
+                category.id.toString() to category
+            }
+            else -> emptyMap()
+        }
+    }
+
+    override fun serialize(encoder: Encoder, value: Map<String, CategoryDto>) =
+        delegate.serialize(encoder, value)
+}

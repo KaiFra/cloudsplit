@@ -1,11 +1,16 @@
 package de.flkaiser.cloudsplit.ui.join
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.flkaiser.cloudsplit.data.AlreadyJoinedException
+import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.link.ProjectLink
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 enum class JoinMode { Link, Manual }
 
@@ -17,6 +22,11 @@ data class JoinUiState(
     val server: String = "",
     val projectId: String = "",
     val password: String = "",
+    val joining: Boolean = false,
+    val error: Throwable? = null,
+    /** Set once joined; the screen navigates to it. */
+    val joinedProjectId: Long? = null,
+    val alreadyJoined: Boolean = false,
 ) {
     val parsedLink: ProjectLink? = ProjectLink.parse(linkText)
     val linkInvalid: Boolean = linkText.isNotBlank() && parsedLink == null
@@ -31,7 +41,7 @@ data class JoinUiState(
     }
 }
 
-class JoinProjectViewModel : ViewModel() {
+class JoinProjectViewModel(private val repository: ProjectRepository) : ViewModel() {
     private val _state = MutableStateFlow(JoinUiState())
     val state: StateFlow<JoinUiState> = _state.asStateFlow()
 
@@ -55,4 +65,24 @@ class JoinProjectViewModel : ViewModel() {
     fun setServer(value: String) = _state.update { it.copy(server = value) }
     fun setProjectId(value: String) = _state.update { it.copy(projectId = value) }
     fun setPassword(value: String) = _state.update { it.copy(password = value) }
+
+    fun join() {
+        val link = _state.value.result ?: return
+        if (_state.value.joining) return
+        _state.update { it.copy(joining = true, error = null) }
+        viewModelScope.launch {
+            try {
+                val projectId = repository.join(link)
+                _state.update { it.copy(joining = false, joinedProjectId = projectId) }
+            } catch (e: AlreadyJoinedException) {
+                _state.update { it.copy(joining = false, joinedProjectId = e.projectId, alreadyJoined = true) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(joining = false, error = e) }
+            }
+        }
+    }
+
+    fun dismissError() = _state.update { it.copy(error = null) }
 }
