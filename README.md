@@ -4,13 +4,15 @@
 
 # Cloudsplit
 
+[![CI](https://github.com/KaiFra/cloudsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/KaiFra/cloudsplit/actions/workflows/ci.yml)
+
 Split shared expenses with friends, synced with [Nextcloud Cospend](https://github.com/julien-nc/cospend-nc).
 
 Cloudsplit is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/moneybuster) by Julien Veyssier (eneiluj),
 built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
 It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
 
-> **Work in progress:** you can already join projects and see their bills and balances. Adding and editing bills comes next. See the roadmap below.
+> **Work in progress:** you can join projects with a share link, add, edit and delete bills, and settle up. See the roadmap below.
 
 What makes it different from other shared budget managers?
 
@@ -29,7 +31,9 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 - [x] Project setup, Material 3 theme, settlement algorithm
 - [x] Join projects with a share link, bills list and balances (read-only, synced from the server)
-- [ ] Add and edit bills offline, sync them back, join via QR code
+- [x] Add, edit and delete bills offline and sync them back
+- [x] Settle up: fewest payments or all through one member, share the plan, record payments
+- [ ] Join via QR code, sync in the background
 - [ ] Statistics, sharing projects
 - [ ] Nextcloud account login (Login Flow v2) and Nextcloud SSO
 - [ ] Polish, translations, F-Droid metadata
