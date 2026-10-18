@@ -35,6 +35,15 @@ class ProjectLinkTest {
     }
 
     @Test
+    fun parsesLinkFromCospendShareDialog() {
+        // Cospend's QR code link, with its placeholder for shares without password.
+        assertEquals(
+            ProjectLink("https://example.com/nextcloud", "0f3a9c2b7e5d41a8b6c3d2e1f0a9b8c7", "no-pass"),
+            ProjectLink.parse("cospend://example.com/nextcloud/0f3a9c2b7e5d41a8b6c3d2e1f0a9b8c7/no-pass"),
+        )
+    }
+
+    @Test
     fun trailingSlashMeansNoPassword() {
         assertEquals(
             ProjectLink("https://cloud.example.com", "abc123", ""),
@@ -59,6 +68,17 @@ class ProjectLinkTest {
         // Cospend share tokens are 4-64 letters and digits.
         assertNull(ProjectLink.parse("https://cloud.example.com/apps/cospend/s/my-project"))
         assertNull(ProjectLink.parse("cospend://cloud.example.com/abc/pw"))
+    }
+
+    @Test
+    fun recognizesOldMoneyBusterAccountLinks() {
+        assertNull(ProjectLink.parse("cospend://cloud.example.com/elsa_franz/"))
+        assertEquals(
+            AccountProjectLink("https://cloud.example.com", "elsa_franz"),
+            ProjectLink.parseAccountLink("cospend://cloud.example.com/elsa_franz/"),
+        )
+        assertNull(ProjectLink.parseAccountLink("cospend://cloud.example.com/abc123/pw"))
+        assertNull(ProjectLink.parseAccountLink("https://cloud.example.com/apps/cospend/s/my-project"))
     }
 
     @Test

@@ -12,6 +12,7 @@ fun errorMessage(error: Throwable): String {
             CospendException.Kind.Unauthorized -> R.string.error_unauthorized
             CospendException.Kind.NotFound -> R.string.error_not_found
             CospendException.Kind.RateLimited -> R.string.error_rate_limited
+            CospendException.Kind.Rejected -> R.string.error_rejected
             CospendException.Kind.Network -> R.string.error_network
             CospendException.Kind.InvalidResponse -> R.string.error_invalid_response
             CospendException.Kind.Server, null -> R.string.error_server

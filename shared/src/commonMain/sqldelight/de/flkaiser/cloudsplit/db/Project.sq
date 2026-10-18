@@ -36,7 +36,6 @@ UPDATE project SET bills_last_changed = ?, last_synced_at = ? WHERE id = ?;
 delete:
 DELETE FROM project WHERE id = ?;
 
--- Reimbursements (category -11) are not spending.
 summaries:
 SELECT
     p.id,
@@ -44,8 +43,6 @@ SELECT
     p.currency_name,
     p.last_synced_at,
     (SELECT COUNT(*) FROM member m WHERE m.project_id = p.id AND m.activated = 1) AS member_count,
-    (SELECT COUNT(*) FROM bill b WHERE b.project_id = p.id AND b.sync_state != 3) AS bill_count,
-    (SELECT TOTAL(b.amount) FROM bill b
-        WHERE b.project_id = p.id AND b.sync_state != 3 AND coalesce(b.category_id, 0) != -11) AS total_spent
+    (SELECT COUNT(*) FROM bill b WHERE b.project_id = p.id AND b.sync_state != 3) AS bill_count
 FROM project p
 ORDER BY p.name COLLATE NOCASE;

@@ -2,6 +2,7 @@ package de.flkaiser.cloudsplit.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.flkaiser.cloudsplit.api.CospendApi
+import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.Fixtures
 import de.flkaiser.cloudsplit.api.createCospendHttpClient
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
@@ -9,6 +10,9 @@ import de.flkaiser.cloudsplit.domain.Transfer
 import de.flkaiser.cloudsplit.link.ProjectLink
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpMethod
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.content.TextContent
 import io.ktor.http.headersOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -17,6 +21,8 @@ import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ProjectRepositoryTest {
@@ -30,6 +36,10 @@ class ProjectRepositoryTest {
         Fixtures.bill(11, 60.0, payer = 2, owers = listOf(1, 2, 3), what = "Hotel"),
     )
     private val requestedUrls = mutableListOf<String>()
+    /** Bill writes as "METHOD path-after-password body". */
+    private val writes = mutableListOf<String>()
+    private var nextBillId = 100L
+    private var rejectWrites = false
 
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
         .also { CloudsplitDatabase.Schema.create(it) }
@@ -38,8 +48,18 @@ class ProjectRepositoryTest {
         db = CloudsplitDatabase(driver),
         api = CospendApi(createCospendHttpClient(MockEngine { request ->
             requestedUrls += request.url.toString()
+            val json = headersOf("Content-Type", "application/json")
+            if (request.method != HttpMethod.Get) {
+                val path = request.url.encodedPath.substringAfter("/secret/")
+                writes += "${request.method.value} $path ${(request.body as? TextContent)?.text.orEmpty()}".trim()
+                if (rejectWrites) {
+                    return@MockEngine respond(Fixtures.ocs("""{"message":"Not a valid choice"}"""), HttpStatusCode.BadRequest, json)
+                }
+                val data = if (request.method == HttpMethod.Post) "${nextBillId++}" else "\"\""
+                return@MockEngine respond(Fixtures.ocs(data), headers = json)
+            }
             val body = if (request.url.encodedPath.endsWith("/bills")) billsResponse else Fixtures.projectInfo()
-            respond(body, headers = headersOf("Content-Type", "application/json"))
+            respond(body, headers = json)
         })),
         ioDispatcher = Dispatchers.Unconfined,
         clock = { 1234L },
@@ -54,7 +74,7 @@ class ProjectRepositoryTest {
         assertEquals("€", summary.currencyName)
         assertEquals(2, summary.memberCount) // Carol is deactivated
         assertEquals(2, summary.billCount)
-        assertEquals(90.0, summary.totalSpent)
+        assertEquals(listOf(NamedTransfer("Carol", "Bob", 3000)), summary.settlement)
         assertEquals(1234L, summary.lastSyncedAt)
 
         val bills = repository.observeBills(id).first()
@@ -112,5 +132,123 @@ class ProjectRepositoryTest {
         assertTrue(repository.observeProjects().first().isEmpty())
         assertTrue(repository.observeBills(id).first().isEmpty())
         assertTrue(repository.observeBalances(id).first().members.isEmpty())
+    }
+
+    private suspend fun members(projectId: Long) =
+        repository.editorData(projectId).members.associate { it.name to it.id }
+
+    @Test
+    fun newBillIsSavedLocallyThenCreatedOnServer() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        val billId = repository.saveBill(
+            id, null,
+            BillDraft("Ice cream", 6.5, m.getValue("Bob"), setOf(m.getValue("Alice"), m.getValue("Bob")), 1700000500, 5, "yum"),
+        )
+        assertTrue(repository.observeBills(id).first().single { it.id == billId }.pending)
+        assertEquals(-325L, repository.observeBalances(id).first().members.single { it.name == "Alice" }.balanceCents)
+
+        repository.refresh(id)
+
+        assertEquals(
+            """POST bills {"what":"Ice cream","amount":6.5,"payer":2,"payedFor":"1,2","timestamp":1700000500,""" +
+                """"categoryId":5,"paymentModeId":0,"comment":"yum","repeat":"n"}""",
+            writes.single(),
+        )
+        assertFalse(repository.observeBills(id).first().single { it.id == billId }.pending)
+
+        // The server now lists the bill under its new id; it must not show up twice.
+        billsResponse = Fixtures.bills(
+            1700000300, listOf(10, 11, 100),
+            Fixtures.bill(100, 6.5, payer = 2, owers = listOf(1, 2), what = "Ice cream"),
+        )
+        repository.refresh(id)
+        assertEquals(3, repository.observeBills(id).first().size)
+    }
+
+    @Test
+    fun editedBillIsUpdatedOnServer() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        val draft = repository.loadBill(pizza)!!
+        assertEquals(5L, draft.categoryId)
+        repository.saveBill(id, pizza, draft.copy(amount = 33.0, categoryId = REIMBURSEMENT_CATEGORY_ID))
+
+        repository.refresh(id)
+
+        val write = writes.single()
+        assertTrue(write.startsWith("""PUT bills/10 {"what":"Pizza","amount":33.0,"""), write)
+        assertTrue(write.contains(""""categoryId":-11"""), write)
+        assertEquals(33.0, repository.observeBills(id).first().single { it.id == pizza }.amount)
+    }
+
+    @Test
+    fun deletedBillIsDeletedOnServer() = runTest {
+        val id = repository.join(link)
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        repository.deleteBill(hotel)
+        assertEquals(listOf("Pizza"), repository.observeBills(id).first().map { it.what })
+
+        repository.refresh(id)
+
+        assertEquals(listOf("DELETE bills/11"), writes)
+        assertNull(repository.loadBill(hotel))
+    }
+
+    @Test
+    fun deletingUnsyncedBillNeedsNoServer() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        val billId = repository.saveBill(id, null, BillDraft("Gum", 1.0, m.getValue("Alice"), setOf(m.getValue("Alice")), 1, null, ""))
+        repository.deleteBill(billId)
+        repository.refresh(id)
+        assertTrue(writes.isEmpty())
+    }
+
+    @Test
+    fun billEditedHereButDeletedOnServerIsCreatedAgain() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.saveBill(id, pizza, repository.loadBill(pizza)!!.copy(what = "Big pizza"))
+        billsResponse = Fixtures.bills(1700000200, listOf(11))
+
+        repository.refresh(id)
+
+        assertTrue(writes.single().startsWith("""POST bills {"what":"Big pizza""""), writes.single())
+    }
+
+    @Test
+    fun rejectedBillStaysPending() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        val billId = repository.saveBill(id, null, BillDraft("Gum", 1.0, m.getValue("Alice"), setOf(m.getValue("Alice")), 1, null, ""))
+        rejectWrites = true
+
+        val e = assertFailsWith<CospendException> { repository.refresh(id) }
+        assertEquals(CospendException.Kind.Rejected, e.kind)
+        assertEquals("Not a valid choice", e.message)
+        assertTrue(repository.observeBills(id).first().single { it.id == billId }.pending)
+    }
+
+    @Test
+    fun participantShareCanEdit() = runTest {
+        val id = repository.join(link)
+        assertTrue(repository.observeProject(id).first()!!.canEdit)
+    }
+
+    @Test
+    fun recordedSettlementEvensOutBalances() = runTest {
+        val id = repository.join(link)
+        val settlement = repository.observeBalances(id).first().settlement
+        repository.recordSettlement(id, settlement, "Settlement")
+
+        assertTrue(repository.observeBalances(id).first().members.all { it.balanceCents == 0L })
+        assertTrue(repository.observeProjects().first().single().settlement.isEmpty())
+        assertEquals("💰", repository.observeBills(id).first().first { it.what == "Settlement" }.categoryIcon)
+
+        repository.refresh(id)
+        val write = writes.single()
+        assertTrue(write.startsWith("""POST bills {"what":"Settlement","amount":30.0,"payer":3,"payedFor":"2","""), write)
+        assertTrue(write.contains(""""categoryId":-11"""), write)
     }
 }

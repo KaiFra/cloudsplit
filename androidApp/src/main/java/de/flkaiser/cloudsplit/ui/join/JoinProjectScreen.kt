@@ -68,12 +68,14 @@ import de.flkaiser.cloudsplit.link.ProjectLink
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 @Composable
-fun JoinProjectScreen(onBack: () -> Unit, onJoined: (projectId: Long) -> Unit) {
+fun JoinProjectScreen(initialLink: String?, onBack: () -> Unit, onJoined: (projectId: Long) -> Unit) {
     val container = appContainer()
-    val viewModel = viewModel { JoinProjectViewModel(container.repository) }
+    val viewModel = viewModel { JoinProjectViewModel(container.repository, initialLink) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
@@ -192,6 +194,8 @@ private fun JoinProjectContent(
     }
 }
 
+private val INVALID_LINK_DELAY = 1.seconds
+
 @Composable
 private fun LinkInput(
     state: JoinUiState,
@@ -200,6 +204,14 @@ private fun LinkInput(
 ) {
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
+    // Don't flag a link while it's still being typed, only once the input settled.
+    var inputSettled by remember { mutableStateOf(true) }
+    LaunchedEffect(state.linkText) {
+        inputSettled = false
+        delay(INVALID_LINK_DELAY)
+        inputSettled = true
+    }
+    val showInvalid = state.linkInvalid && inputSettled
 
     Text(
         stringResource(R.string.join_link_hint),
@@ -230,9 +242,18 @@ private fun LinkInput(
                 }
             }
         },
-        isError = state.linkInvalid,
-        supportingText = if (state.linkInvalid) {
-            { Text(stringResource(R.string.join_link_invalid)) }
+        isError = showInvalid,
+        supportingText = if (showInvalid) {
+            {
+                val accountLink = state.accountLink
+                Text(
+                    if (accountLink != null) {
+                        stringResource(R.string.join_link_needs_account, accountLink.projectId)
+                    } else {
+                        stringResource(R.string.join_link_invalid)
+                    }
+                )
+            }
         } else null,
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),

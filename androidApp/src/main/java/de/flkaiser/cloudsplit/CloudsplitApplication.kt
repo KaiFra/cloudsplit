@@ -6,7 +6,9 @@ import de.flkaiser.cloudsplit.api.createCospendHttpClient
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.db.createAndroidDatabase
 import io.ktor.client.engine.okhttp.OkHttp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 
 class CloudsplitApplication : Application() {
     val container by lazy { AppContainer(this) }
@@ -20,4 +22,7 @@ class AppContainer(application: Application) {
         ioDispatcher = Dispatchers.IO,
         clock = System::currentTimeMillis,
     )
+
+    /** For work that must outlive a screen, like uploading a bill after its editor closed. */
+    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }

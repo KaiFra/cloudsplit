@@ -33,14 +33,28 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
          * - `cospend+http://…` like above, for servers without HTTPS
          */
         fun parse(input: String): ProjectLink? {
-            val url = runCatching { Url(input.trim()) }.getOrNull() ?: return null
-            if (url.host.isBlank()) return null
+            val url = parseUrl(input) ?: return null
             return when (url.protocol.name) {
-                "cospend", "cospend+http" -> parseSchemeLink(url)
+                "cospend", "cospend+http" -> parseSchemeLink(url)?.takeIf { isValidToken(it.projectId) }
                 "https", "http" -> parseWebLink(url)
                 else -> null
             }
         }
+
+        /**
+         * Parses a `cospend://` link that holds a project ID instead of a share token, as the old MoneyBuster
+         * shared projects joined with a Nextcloud account. Null for anything else, including valid share links.
+         */
+        fun parseAccountLink(input: String): AccountProjectLink? {
+            val url = parseUrl(input) ?: return null
+            if (url.protocol.name != "cospend" && url.protocol.name != "cospend+http") return null
+            val link = parseSchemeLink(url) ?: return null
+            if (isValidToken(link.projectId) || link.projectId.isBlank()) return null
+            return AccountProjectLink(link.serverUrl, link.projectId)
+        }
+
+        private fun parseUrl(input: String): Url? =
+            runCatching { Url(input.trim()) }.getOrNull()?.takeIf { it.host.isNotBlank() }
 
         /** Builds a link from manually entered values, or null if they are invalid. */
         fun manual(server: String, projectId: String, password: String): ProjectLink? {
@@ -82,9 +96,7 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
             val server = URLBuilder(protocol = protocol, host = url.host, port = url.specifiedPort).apply {
                 encodedPath = basePath.joinToString("/", prefix = if (basePath.isEmpty()) "" else "/")
             }.buildString().trimEnd('/')
-            val token = decode(projectId)
-            if (!isValidToken(token)) return null
-            return ProjectLink(server, token, decode(password))
+            return ProjectLink(server, decode(projectId), decode(password))
         }
 
         private fun parseWebLink(url: Url): ProjectLink? {
@@ -103,3 +115,6 @@ data class ProjectLink(val serverUrl: String, val projectId: String, val passwor
         private fun decode(segment: String): String = segment.decodeURLPart()
     }
 }
+
+/** A Cospend project addressed by its ID, which only a logged-in Nextcloud user can access. */
+data class AccountProjectLink(val serverUrl: String, val projectId: String)

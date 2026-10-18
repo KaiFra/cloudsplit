@@ -71,3 +71,51 @@ SELECT b.id, b.payer_id, b.amount, o.member_id
 FROM bill b
 JOIN bill_ower o ON o.bill_id = b.id
 WHERE b.project_id = ? AND b.sync_state != 3;
+
+sharesForAllProjects:
+SELECT b.id, b.project_id, b.payer_id, b.amount, o.member_id
+FROM bill b
+JOIN bill_ower o ON o.bill_id = b.id
+WHERE b.sync_state != 3;
+
+selectById:
+SELECT * FROM bill WHERE id = ?;
+
+owerIds:
+SELECT member_id FROM bill_ower WHERE bill_id = ?;
+
+lastPayer:
+SELECT payer_id FROM bill WHERE project_id = ? AND sync_state != 3 ORDER BY timestamp DESC, id DESC LIMIT 1;
+
+insertLocal:
+INSERT INTO bill (project_id, payer_id, amount, what, comment, timestamp, category_id, payment_mode_id, sync_state)
+VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1);
+
+-- Bills that never reached the server stay "added".
+updateLocal:
+UPDATE bill
+SET payer_id = ?, amount = ?, what = ?, comment = ?, timestamp = ?, category_id = ?,
+    sync_state = CASE WHEN remote_id IS NULL THEN 1 ELSE 2 END
+WHERE id = ?;
+
+markDeleted:
+UPDATE bill SET sync_state = 3 WHERE id = ?;
+
+selectPending:
+SELECT b.id, b.remote_id, b.sync_state, b.amount, b.what, b.comment, b.timestamp, b.category_id, b.payment_mode_id,
+    b.repeat, m.remote_id AS payer_remote_id
+FROM bill b
+JOIN member m ON m.id = b.payer_id
+WHERE b.project_id = ? AND b.sync_state != 0
+ORDER BY b.id;
+
+owerRemoteIds:
+SELECT m.remote_id FROM bill_ower o JOIN member m ON m.id = o.member_id
+WHERE o.bill_id = ? AND m.remote_id IS NOT NULL;
+
+markSynced:
+UPDATE bill SET remote_id = ?, sync_state = 0 WHERE id = ?;
+
+-- The server lost the bill (deleted there) while it was edited here: create it again.
+markAdded:
+UPDATE bill SET remote_id = NULL, sync_state = 1 WHERE id = ?;

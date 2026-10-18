@@ -20,6 +20,8 @@ object Fixtures {
         }}}
     """.trimIndent()
 
+    fun ocs(data: String) = """{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":$data}}"""
+
     const val CATEGORIES = """{"5":{"id":5,"projectid":"trip","name":"Food","color":"#ff0000","icon":"🍕","order":1}}"""
 
     fun bills(timestamp: Long, allBillIds: List<Long>, vararg bills: String) = """

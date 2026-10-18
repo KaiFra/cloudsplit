@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.flkaiser.cloudsplit.data.AlreadyJoinedException
 import de.flkaiser.cloudsplit.data.ProjectRepository
+import de.flkaiser.cloudsplit.link.AccountProjectLink
 import de.flkaiser.cloudsplit.link.ProjectLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,6 +31,8 @@ data class JoinUiState(
 ) {
     val parsedLink: ProjectLink? = ProjectLink.parse(linkText)
     val linkInvalid: Boolean = linkText.isNotBlank() && parsedLink == null
+    /** Set for old MoneyBuster links that name a project ID, which needs a Nextcloud account. */
+    val accountLink: AccountProjectLink? = if (linkInvalid) ProjectLink.parseAccountLink(linkText) else null
     val serverInvalid: Boolean = server.isNotBlank() && ProjectLink.normalizeServerUrl(server) == null
 
     /** The project to join, or null while the input is incomplete or invalid. */
@@ -41,8 +44,11 @@ data class JoinUiState(
     }
 }
 
-class JoinProjectViewModel(private val repository: ProjectRepository) : ViewModel() {
-    private val _state = MutableStateFlow(JoinUiState())
+class JoinProjectViewModel(
+    private val repository: ProjectRepository,
+    initialLink: String? = null,
+) : ViewModel() {
+    private val _state = MutableStateFlow(JoinUiState(linkText = initialLink.orEmpty()))
     val state: StateFlow<JoinUiState> = _state.asStateFlow()
 
     fun setMode(mode: JoinMode) = _state.update { current ->

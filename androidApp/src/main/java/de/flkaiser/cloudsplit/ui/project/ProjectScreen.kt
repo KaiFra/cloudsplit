@@ -1,5 +1,6 @@
 package de.flkaiser.cloudsplit.ui.project
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,22 +12,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -69,7 +72,7 @@ import de.flkaiser.cloudsplit.ui.common.errorMessage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProjectScreen(projectId: Long, onBack: () -> Unit) {
+fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, onOpenBill: (billId: Long) -> Unit) {
     val container = appContainer()
     val viewModel = viewModel(key = "project-$projectId") { ProjectViewModel(projectId, container.repository) }
     val project by viewModel.project.collectAsStateWithLifecycle()
@@ -81,6 +84,7 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var menuOpen by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
+    var settling by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
     LaunchedEffect(sync.left) { if (sync.left) onBack() }
@@ -148,6 +152,22 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit) {
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (selectedTab == 0 && project?.canEdit == true) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddBill,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.action_add_bill)) },
+                )
+            }
+            if (selectedTab == 1 && balances?.members?.isNotEmpty() == true) {
+                ExtendedFloatingActionButton(
+                    onClick = { settling = true },
+                    icon = { Icon(Icons.Outlined.Handshake, contentDescription = null) },
+                    text = { Text(stringResource(R.string.action_settle)) },
+                )
+            }
+        },
     ) { padding ->
         PullToRefreshBox(
             isRefreshing = sync.refreshing,
@@ -155,10 +175,23 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit) {
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when (selectedTab) {
-                0 -> BillsTab(bills, currency)
+                0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
                 else -> BalancesTab(balances, currency)
             }
         }
+    }
+
+    val currentBalances = balances
+    if (settling && currentBalances != null) {
+        val settlementWhat = stringResource(R.string.settle_bill_what)
+        SettleSheet(
+            projectName = project?.name.orEmpty(),
+            balances = currentBalances,
+            currency = currency,
+            canRecord = project?.canEdit == true,
+            onRecord = { viewModel.recordSettlement(it, settlementWhat) },
+            onDismiss = { settling = false },
+        )
     }
 
     if (confirmLeave) {
@@ -180,19 +213,29 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit) {
 }
 
 @Composable
-private fun BillsTab(bills: List<BillItem>?, currency: String) {
+private fun BillsTab(bills: List<BillItem>?, currency: String, onOpenBill: ((Long) -> Unit)?) {
     when {
         bills == null -> Unit
         bills.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.bills_empty))
-        else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 8.dp)) {
-            items(bills, key = { it.id }) { bill -> BillRow(bill, currency) }
+        else -> {
+            val listState = rememberLazyListState()
+            // Keyed lists stay on the previous first item, which would hide a bill added at the top.
+            val firstId = bills.first().id
+            LaunchedEffect(firstId) {
+                if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+            }
+            // Bottom padding keeps the last bill clear of the FAB.
+            LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(top = 8.dp, bottom = 96.dp)) {
+                items(bills, key = { it.id }) { bill -> BillRow(bill, currency, onOpenBill) }
+            }
         }
     }
 }
 
 @Composable
-private fun BillRow(bill: BillItem, currency: String) {
+private fun BillRow(bill: BillItem, currency: String, onOpen: ((Long) -> Unit)?) {
     ListItem(
+        modifier = if (onOpen != null) Modifier.clickable { onOpen(bill.id) } else Modifier,
         leadingContent = { Avatar(bill.payerName, bill.payerColor, emoji = bill.categoryIcon?.takeIf { it.isNotBlank() }) },
         headlineContent = { Text(bill.what, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
@@ -226,41 +269,15 @@ private fun BalancesTab(balances: ProjectBalances?, currency: String) {
         EmptyState(Icons.Outlined.TaskAlt, stringResource(R.string.balances_no_members))
         return
     }
-    val membersById = balances.members.associateBy { it.memberId }
     Column(
         Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(vertical = 8.dp),
+            // Bottom padding keeps the last member clear of the FAB.
+            .padding(top = 8.dp, bottom = 96.dp),
     ) {
         SectionTitle(stringResource(R.string.balances_title))
         balances.members.forEach { BalanceRow(it, currency) }
-
-        HorizontalDivider(Modifier.padding(vertical = 8.dp))
-        SectionTitle(stringResource(R.string.settlement_title))
-        if (balances.settlement.isEmpty()) {
-            ListItem(
-                leadingContent = { Icon(Icons.Outlined.TaskAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                headlineContent = { Text(stringResource(R.string.settlement_done)) },
-            )
-        }
-        balances.settlement.forEach { transfer ->
-            val from = membersById[transfer.fromMemberId]
-            val to = membersById[transfer.toMemberId]
-            ListItem(
-                leadingContent = { Avatar(from?.name.orEmpty(), from?.color) },
-                headlineContent = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(from?.name.orEmpty())
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = stringResource(R.string.settlement_pays), Modifier.size(16.dp))
-                        Text(to?.name.orEmpty())
-                    }
-                },
-                trailingContent = {
-                    Text(Format.cents(transfer.amountCents, currency), style = MaterialTheme.typography.titleSmall)
-                },
-            )
-        }
     }
 }
 

@@ -3,6 +3,7 @@ package de.flkaiser.cloudsplit.ui.projects
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,6 +13,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -36,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.data.NamedTransfer
 import de.flkaiser.cloudsplit.data.ProjectSummary
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.Format
@@ -108,20 +111,34 @@ private fun ProjectCard(project: ProjectSummary, onClick: () -> Unit) {
                         pluralStringResource(R.plurals.project_bills, project.billCount.toInt(), project.billCount)
                 )
             },
-            trailingContent = {
-                Column(horizontalAlignment = Alignment.End) {
-                    Text(
-                        Format.money(project.totalSpent, project.currencyName),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        stringResource(R.string.project_total_spent),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
+            trailingContent = { BalanceSummary(project) },
         )
+    }
+}
+
+/** Who owes whom at a glance: the payment itself if one settles the project, else how many. */
+@Composable
+private fun BalanceSummary(project: ProjectSummary) {
+    val settlement = project.settlement
+    val label = MaterialTheme.typography.labelSmall
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(horizontalAlignment = Alignment.End) {
+        when (settlement.size) {
+            0 -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Outlined.TaskAlt, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.project_settled), style = label, color = muted)
+            }
+            1 -> {
+                val transfer = settlement.single()
+                Text(Format.cents(transfer.amountCents, project.currencyName), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.project_owes, transfer.fromName, transfer.toName), style = label, color = muted)
+            }
+            else -> Text(
+                pluralStringResource(R.plurals.project_open_payments, settlement.size, settlement.size),
+                style = label,
+                color = muted,
+            )
+        }
     }
 }
 
@@ -154,8 +171,8 @@ private fun ProjectsPreview() {
     CloudsplitTheme(dynamicColor = false) {
         ProjectsContent(
             projects = listOf(
-                ProjectSummary(1, "Holiday in Italy", "€", null, 4, 23, 1234.5),
-                ProjectSummary(2, "Flat", "EUR", null, 3, 120, 5480.0),
+                ProjectSummary(1, "Holiday in Italy", "€", null, 4, 23, listOf(NamedTransfer("Anna", "Ben", 4210))),
+                ProjectSummary(2, "Flat", "EUR", null, 3, 120, emptyList()),
             ),
             onJoinProject = {},
             onOpenProject = {},

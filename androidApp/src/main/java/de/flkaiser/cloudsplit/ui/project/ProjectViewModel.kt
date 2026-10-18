@@ -6,6 +6,7 @@ import de.flkaiser.cloudsplit.data.BillItem
 import de.flkaiser.cloudsplit.data.ProjectBalances
 import de.flkaiser.cloudsplit.data.ProjectDetails
 import de.flkaiser.cloudsplit.data.ProjectRepository
+import de.flkaiser.cloudsplit.domain.Transfer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +52,14 @@ class ProjectViewModel(private val projectId: Long, private val repository: Proj
     }
 
     fun dismissError() = _sync.update { it.copy(error = null) }
+
+    /** Saves the payments as reimbursement bills, then uploads them. */
+    fun recordSettlement(transfers: List<Transfer>, what: String) {
+        viewModelScope.launch {
+            repository.recordSettlement(projectId, transfers, what)
+            refresh()
+        }
+    }
 
     fun leave() {
         viewModelScope.launch {

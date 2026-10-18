@@ -20,8 +20,17 @@ internal class OcsEnvelope<T>(val ocs: OcsBody<T>)
 @Serializable
 internal class OcsBody<T>(val data: T)
 
+/** Cospend answers errors with `message` or `error`; validation errors name the field instead. */
 @Serializable
-internal class ErrorDto(val message: String? = null)
+internal class ErrorDto(
+    val message: String? = null,
+    val error: String? = null,
+    val payer: String? = null,
+    @SerialName("payed_for") val payedFor: String? = null,
+    val date: String? = null,
+) {
+    val text: String? get() = listOfNotNull(message, error, payer, payedFor, date).firstOrNull()
+}
 
 @Serializable
 data class ProjectInfoDto(
@@ -80,6 +89,24 @@ data class BillDto(
     @SerialName("categoryid") val categoryId: Long? = null,
     @SerialName("paymentmodeid") val paymentModeId: Long? = null,
     val deleted: Int = 0,
+)
+
+/** Body for creating or editing a bill; member ids are the server's. */
+@Serializable
+data class BillPayload(
+    val what: String,
+    val amount: Double,
+    val payer: Long,
+    /** Comma-separated member ids. */
+    val payedFor: String,
+    /** Unix seconds */
+    val timestamp: Long,
+    /** 0 for none */
+    val categoryId: Long,
+    /** 0 for none */
+    val paymentModeId: Long,
+    val comment: String,
+    val repeat: String,
 )
 
 /** PHP encodes an empty associative array as `[]` instead of `{}`, so accept both. */

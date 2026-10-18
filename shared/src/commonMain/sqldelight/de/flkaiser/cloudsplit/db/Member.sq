@@ -24,3 +24,6 @@ VALUES (?, ?, ?, ?, ?, ?);
 
 updateFromRemote:
 UPDATE member SET name = ?, weight = ?, activated = ?, color = ? WHERE id = ? AND sync_state = 0;
+
+selectAll:
+SELECT * FROM member;
