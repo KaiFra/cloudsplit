@@ -13,11 +13,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -46,11 +48,11 @@ import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 
 @Composable
-fun ProjectsScreen(onJoinProject: () -> Unit, onOpenProject: (Long) -> Unit) {
+fun ProjectsScreen(onJoinProject: () -> Unit, onOpenProject: (Long) -> Unit, onAbout: () -> Unit) {
     val container = appContainer()
     val viewModel = viewModel { ProjectsViewModel(container.repository) }
     val projects by viewModel.projects.collectAsStateWithLifecycle()
-    ProjectsContent(projects, onJoinProject, onOpenProject)
+    ProjectsContent(projects, onJoinProject, onOpenProject, onAbout)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -59,6 +61,7 @@ private fun ProjectsContent(
     projects: List<ProjectSummary>?,
     onJoinProject: () -> Unit,
     onOpenProject: (Long) -> Unit,
+    onAbout: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
@@ -66,6 +69,11 @@ private fun ProjectsContent(
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.projects_title)) },
+                actions = {
+                    IconButton(onClick = onAbout) {
+                        Icon(Icons.Outlined.Info, stringResource(R.string.action_about))
+                    }
+                },
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -176,6 +184,7 @@ private fun ProjectsPreview() {
             ),
             onJoinProject = {},
             onOpenProject = {},
+            onAbout = {},
         )
     }
 }

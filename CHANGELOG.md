@@ -10,6 +10,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ### Added
 
+- About screen with version number and links to the source code on GitHub, releases, license and MoneyBuster
 - GitHub releases: pushing a version tag builds a signed release APK and publishes it with the notes from this changelog
 
 ## [0.1.0] - 2026-10-18

@@ -116,6 +116,18 @@
     <string name="settlement_pays">pays</string>
     <string name="settlement_done">Everyone is settled up</string>
 
+    <string name="action_about">About</string>
+    <string name="about_title">About</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_debug_build">debug build</string>
+    <string name="about_description">Split shared expenses with friends, synced with Nextcloud Cospend.</string>
+    <string name="about_source_code">Source code on GitHub</string>
+    <string name="about_releases">What\'s new</string>
+    <string name="about_releases_text">Releases and changelog</string>
+    <string name="about_license">License</string>
+    <string name="about_credits">Based on MoneyBuster</string>
+    <string name="about_credits_text">by Julien Veyssier and contributors</string>
+
     <string name="leave_title">Leave project?</string>
     <string name="leave_text">The project is removed from this device only. It stays on the server, and you can join again with the share link.</string>
 

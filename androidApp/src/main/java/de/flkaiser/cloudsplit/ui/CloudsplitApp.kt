@@ -8,6 +8,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import de.flkaiser.cloudsplit.ui.about.AboutScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
@@ -24,6 +25,9 @@ data class JoinProjectRoute(val link: String? = null)
 
 @Serializable
 data class ProjectRoute(val projectId: Long)
+
+@Serializable
+object AboutRoute
 
 /** @param billId local id of the bill to edit, null for a new one. */
 @Serializable
@@ -44,7 +48,11 @@ fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () ->
             ProjectsScreen(
                 onJoinProject = { navController.navigate(JoinProjectRoute()) },
                 onOpenProject = { navController.navigate(ProjectRoute(it)) },
+                onAbout = { navController.navigate(AboutRoute) },
             )
+        }
+        composable<AboutRoute> {
+            AboutScreen(onBack = { navController.popBackStack() })
         }
         composable<JoinProjectRoute> { entry ->
             JoinProjectScreen(
