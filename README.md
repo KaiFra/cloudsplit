@@ -5,6 +5,7 @@
 # Cloudsplit
 
 [![CI](https://github.com/KaiFra/cloudsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/KaiFra/cloudsplit/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/KaiFra/cloudsplit?include_prereleases)](https://github.com/KaiFra/cloudsplit/releases/latest)
 
 Split shared expenses with friends, synced with [Nextcloud Cospend](https://github.com/julien-nc/cospend-nc).
 
@@ -49,6 +50,10 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * Android >= 8.0 on an arm64 device
 * A Nextcloud instance with the [Cospend](https://apps.nextcloud.com/apps/cospend) app installed
 * To join a project you need either a Cospend share link or a Nextcloud account on that instance
+
+## :inbox_tray: Download
+
+Get the APK from the [latest release](https://github.com/KaiFra/cloudsplit/releases/latest). What changed in each version is listed in the [changelog](CHANGELOG.md).
 
 ## :hammer_and_wrench: Build
 

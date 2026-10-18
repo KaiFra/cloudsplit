@@ -1,0 +1,39 @@
+# Changelog
+
+All notable changes to Cloudsplit are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The section of a version is used as the text of its [GitHub release](https://github.com/KaiFra/cloudsplit/releases).
+
+## [Unreleased]
+
+### Added
+
+- GitHub releases: pushing a version tag builds a signed release APK and publishes it with the notes from this changelog
+
+## [0.1.0] - 2026-10-18
+
+First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster with Kotlin, Jetpack Compose and Material 3, focused on Nextcloud Cospend.
+
+### Added
+
+- Join Cospend projects with a share link (Cospend web links and `cospend://` links), with validation and a project summary before joining
+- Open `cospend://` links from other apps and QR codes
+- Projects list showing who owes whom in each project
+- Project screen with bills and balances tabs and pull to refresh
+- Add, edit and delete bills offline: changes are saved locally first and synced to Cospend on refresh; a bill edited here that was deleted on the server meanwhile is recreated
+- Old MoneyBuster links that need a Nextcloud account show an explanation
+- Settle up: a plan with the fewest payments or all payments through one member, share the plan and record payments as reimbursement bills
+- Balances and settlement computed locally in integer cents
+- Material You theme with dynamic colors, light and dark mode
+- New app icon
+- Separate debug build "Cloudsplit Dev" that installs next to the release app
+
+### Changed
+
+- Renamed the app from MoneyBuster to Cloudsplit, app id `de.flkaiser.cloudsplit`
+- IHateMoney and local-only projects from MoneyBuster are no longer supported
+
+[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.1.0
