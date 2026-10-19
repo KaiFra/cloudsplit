@@ -4,9 +4,14 @@ name: Release
 # The tag must match versionName in androidApp/build.gradle.kts, and CHANGELOG.md
 # must have a section "## [0.2.0] - <date>", which becomes the release notes.
 # Tags with a suffix (v0.2.0-beta1) are published as pre-releases.
+#
+# Manual run (Actions → Release → Run workflow): builds and signs the APK like a
+# release, uploads it as a workflow artifact and publishes nothing. Use it to test
+# the signing secrets and the release build.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -20,21 +25,22 @@ jobs:
     name: Build and publish release
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Check tag, version and changelog
         run: |
-          VERSION="${TAG#v}"
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-
           APP_VERSION=$(sed -nE 's/^\s*versionName = "([^"]+)".*/\1/p' androidApp/build.gradle.kts)
-          if [ "$APP_VERSION" != "$VERSION" ]; then
-            echo "::error::Tag $TAG does not match versionName \"$APP_VERSION\" in androidApp/build.gradle.kts"
-            exit 1
+          VERSION="$APP_VERSION"
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            # A tag may carry a pre-release suffix: v0.2.0-beta1 is versionName 0.2.0.
+            VERSION="${GITHUB_REF_NAME#v}"
+            if [ "${VERSION%%-*}" != "$APP_VERSION" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match versionName \"$APP_VERSION\" in androidApp/build.gradle.kts"
+              exit 1
+            fi
           fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
           # Everything between "## [VERSION]" and the next "## [" heading, without the link references.
           awk -v v="$VERSION" '
@@ -99,18 +105,28 @@ jobs:
           cp "$APK" "dist/cloudsplit-$VERSION.apk"
           (cd dist && sha256sum "cloudsplit-$VERSION.apk" > "cloudsplit-$VERSION.apk.sha256")
 
+      - name: Upload test APK (manual run)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloudsplit-${{ env.VERSION }}-signed
+          path: dist/*
+          if-no-files-found: error
+
       - name: Publish GitHub release
+        if: github.ref_type == 'tag'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           PRERELEASE=""
           case "$VERSION" in *-*) PRERELEASE="--prerelease" ;; esac
-          gh release create "$TAG" dist/* \
+          gh release create "$GITHUB_REF_NAME" dist/* \
             --title "Cloudsplit $VERSION" \
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             --verify-tag $PRERELEASE
 
       - name: Upload R8 mapping
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: mapping-${{ env.VERSION }}
