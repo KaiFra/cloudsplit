@@ -19,11 +19,28 @@ android {
         }
     }
 
+    // Release signing comes from the environment (set by the release workflow from repository secrets).
+    // Without it, assembleRelease still works but produces an unsigned APK.
+    val releaseKeystore = providers.environmentVariable("CLOUDSPLIT_KEYSTORE_FILE").orNull
+    if (releaseKeystore != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = providers.environmentVariable("CLOUDSPLIT_KEYSTORE_PASSWORD").get()
+                keyAlias = providers.environmentVariable("CLOUDSPLIT_KEY_ALIAS").get()
+                keyPassword = providers.environmentVariable("CLOUDSPLIT_KEY_PASSWORD").get()
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
         }
         release {
+            if (releaseKeystore != null) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
