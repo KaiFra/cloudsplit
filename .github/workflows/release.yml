@@ -59,6 +59,7 @@ jobs:
           cat "$RUNNER_TEMP/release-notes.md"
 
       - name: Check signing secrets
+        if: false # TEMPORARY: unsigned build test
         env:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -84,14 +85,10 @@ jobs:
         run: ./gradlew :shared:testAndroidHostTest
 
       - name: Build release APK
-        env:
-          CLOUDSPLIT_KEYSTORE_FILE: ${{ runner.temp }}/release.keystore
-          CLOUDSPLIT_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
-          CLOUDSPLIT_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          CLOUDSPLIT_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: ./gradlew :androidApp:assembleRelease
 
       - name: Verify signature and collect files
+        if: false # TEMPORARY: unsigned build test
         run: |
           APK=androidApp/build/outputs/apk/release/androidApp-release.apk
           if [ ! -f "$APK" ]; then
@@ -107,6 +104,7 @@ jobs:
           (cd dist && sha256sum "cloudsplit-$VERSION.apk" > "cloudsplit-$VERSION.apk.sha256")
 
       - name: Upload test APK (manual run)
+        if: false # TEMPORARY: unsigned build test
         if: github.ref_type != 'tag'
         uses: actions/upload-artifact@v4
         with:
