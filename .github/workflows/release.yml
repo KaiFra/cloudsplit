@@ -12,6 +12,8 @@ on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+*']
   workflow_dispatch:
+  push:
+    branches: [feature/github-releases] # TEMPORARY: test run, remove before merging
 
 permissions:
   contents: write
