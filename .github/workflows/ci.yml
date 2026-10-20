@@ -42,9 +42,20 @@ jobs:
           python3 - <<'PY'
           import glob, os, xml.etree.ElementTree as ET
           if os.path.exists("gradle.log"):
-              for line in open("gradle.log", errors="replace"):
+              lines = open("gradle.log", errors="replace").read().splitlines()
+              for line in lines:
                   if line.startswith("e: "):
                       print("::error title=Compile error::" + line[3:].strip().replace("%", "%25"))
+              # Gradle's own summary, e.g. for resource, manifest or dependency errors.
+              for i, line in enumerate(lines):
+                  if line.startswith("* What went wrong:"):
+                      block = []
+                      for detail in lines[i + 1:i + 40]:
+                          if detail.startswith("* Try:"):
+                              break
+                          block.append(detail.replace("%", "%25"))
+                      text = "%0A".join(block).strip()
+                      print("::error title=Gradle::" + text[:3000])
           for path in glob.glob("shared/build/test-results/**/*.xml", recursive=True):
               for case in ET.parse(path).getroot().iter("testcase"):
                   for failure in list(case.iter("failure")) + list(case.iter("error")):
