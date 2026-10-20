@@ -120,7 +120,7 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
 
     /** All projects the account owns or that are shared with it. */
     suspend fun listProjects(account: NextcloudAccount): List<ProjectInfoDto> {
-        val response = accountRequest(account, HttpMethod.Get, OCS_API, emptyList(), null)
+        val response = accountRequest(account, HttpMethod.Get, OCS_API + "projects", emptyList(), null)
         return parse(response, ListSerializer(ProjectInfoDto.serializer()))
     }
 

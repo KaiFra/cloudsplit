@@ -152,6 +152,7 @@
     <string name="error_network">Can\'t reach the server. Check your internet connection and the server address.</string>
     <string name="error_invalid_response">The server\'s answer doesn\'t come from Cospend. Check the server address.</string>
     <string name="error_server">The server reported an error.</string>
+    <string name="error_nextcloud_app_missing">Install the Nextcloud app and sign in there to use your Nextcloud account.</string>
     <string name="error_account_unavailable">The Nextcloud account isn’t available. Check that the Nextcloud app is installed and signed in, then choose the account again.</string>
     <string name="error_rejected">Cospend didn\'t accept a change. It stays on this device until it can be synced.</string>
 </resources>

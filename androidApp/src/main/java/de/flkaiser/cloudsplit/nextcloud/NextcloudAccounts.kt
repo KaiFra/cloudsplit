@@ -16,9 +16,6 @@ data class AccountInfo(val account: NextcloudAccount, val userId: String) {
 class NextcloudAccounts(context: Context) {
     private val context = context.applicationContext
 
-    /** The account the user just picked in the Files app's account chooser. */
-    fun fromImport(ssoAccount: SingleSignOnAccount): AccountInfo? = ssoAccount.toInfo()
-
     /** An account allowed earlier, or null if the Files app or the account is gone. */
     fun get(name: String): AccountInfo? =
         runCatching { AccountImporter.getSingleSignOnAccount(context, name) }.getOrNull()?.toInfo()

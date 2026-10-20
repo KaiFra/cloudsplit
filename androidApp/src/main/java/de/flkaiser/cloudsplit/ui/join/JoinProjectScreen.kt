@@ -69,10 +69,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nextcloud.android.sso.ImportSsoAccount
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.link.NextcloudAccount
 import de.flkaiser.cloudsplit.link.ProjectLink
+import de.flkaiser.cloudsplit.nextcloud.AccountPickResult
+import de.flkaiser.cloudsplit.nextcloud.PickNextcloudAccount
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
@@ -91,11 +92,15 @@ fun JoinProjectScreen(
     val viewModel = viewModel { JoinProjectViewModel(container.repository, initialLink) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recentAccounts by viewModel.recentAccounts.collectAsStateWithLifecycle()
-    // The Files app shows its own dialogs, e.g. when it isn't installed, and then returns no account.
-    val pickAccount = rememberLauncherForActivityResult(ImportSsoAccount()) { ssoAccount ->
-        ssoAccount?.let(container.nextcloudAccounts::fromImport)?.let { onAccountChosen(it.account.name) }
-    }
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val pickAccount = rememberLauncherForActivityResult(PickNextcloudAccount()) { result ->
+        when (result) {
+            is AccountPickResult.Picked -> onAccountChosen(result.accountName)
+            is AccountPickResult.Failed -> scope.launch { snackbarHostState.showSnackbar(result.message, withDismissAction = true) }
+            AccountPickResult.Cancelled -> Unit
+        }
+    }
     val context = LocalContext.current
     val alreadyJoinedMessage = stringResource(R.string.join_already_joined)
 
@@ -119,7 +124,7 @@ fun JoinProjectScreen(
         recentAccounts = recentAccounts,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
-        onChooseAccount = { pickAccount.launch(null) },
+        onChooseAccount = { pickAccount.launch(Unit) },
         onRecentAccount = { onAccountChosen(it.name) },
         onModeChange = viewModel::setMode,
         onLinkTextChange = viewModel::setLinkText,
