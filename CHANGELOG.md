@@ -11,6 +11,9 @@ The section of a version is used as the text of its [GitHub release](https://git
 ### Added
 
 - About screen with version number and links to the source code on GitHub, releases, license and MoneyBuster
+- Use an account of the Nextcloud app on your phone to find all your Cospend projects and join them without share links. Projects joined this way sync through the Nextcloud app, which keeps your login
+- Old MoneyBuster links that name a project instead of a share token can be joined with a Nextcloud account
+- Profile pictures of members who are linked to a Nextcloud user
 - GitHub releases: pushing a version tag builds a signed release APK and publishes it with the notes from this changelog
 
 ### Fixed

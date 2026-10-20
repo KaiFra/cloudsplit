@@ -1,0 +1,213 @@
+package de.flkaiser.cloudsplit.data
+
+import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import de.flkaiser.cloudsplit.api.CospendApi
+import de.flkaiser.cloudsplit.api.FakeAccountTransport
+import de.flkaiser.cloudsplit.api.Fixtures
+import de.flkaiser.cloudsplit.api.RawResponse
+import de.flkaiser.cloudsplit.api.createCospendHttpClient
+import de.flkaiser.cloudsplit.db.CloudsplitDatabase
+import de.flkaiser.cloudsplit.link.AccountProject
+import de.flkaiser.cloudsplit.link.NextcloudAccount
+import de.flkaiser.cloudsplit.link.ProjectLink
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.http.HttpMethod
+import io.ktor.http.headersOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import java.util.Properties
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/** Projects joined with a Nextcloud app account, discovery, and members' Nextcloud users. */
+class AccountProjectTest {
+
+    private val account = NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com")
+
+    private val projectJson = Fixtures.projectInfo().substringAfter("\"data\":").removeSuffix("}}")
+    private val archivedJson = projectJson.replace("\"id\":\"trip\"", "\"id\":\"old\"")
+        .replace("\"name\":\"Trip\"", "\"name\":\"Old flat\"")
+        .replace("\"archived_ts\":null", "\"archived_ts\":1690000000")
+
+    private val transport = FakeAccountTransport { request ->
+        val body = when {
+            request.method != HttpMethod.Get -> Fixtures.ocs("100")
+            request.path.endsWith("/api/v1/projects") -> Fixtures.ocs("[$archivedJson,$projectJson]")
+            request.path.endsWith("/bills") -> Fixtures.bills(
+                1700000100, listOf(10),
+                Fixtures.bill(10, 30.0, payer = 2, owers = listOf(1, 2), what = "Pizza"),
+            )
+            else -> Fixtures.projectInfo()
+        }
+        RawResponse(200, body.encodeToByteArray())
+    }
+
+    private val shareRequests = mutableListOf<String>()
+
+    private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
+        .also { CloudsplitDatabase.Schema.create(it) }
+
+    private val repository = ProjectRepository(
+        db = CloudsplitDatabase(driver),
+        api = CospendApi(
+            createCospendHttpClient(MockEngine { request ->
+                shareRequests += request.url.toString()
+                val json = headersOf("Content-Type", "application/json")
+                respond(
+                    if (request.url.encodedPath.endsWith("/bills")) Fixtures.bills(1, emptyList()) else Fixtures.projectInfo(),
+                    headers = json,
+                )
+            }),
+            transport,
+        ),
+        ioDispatcher = Dispatchers.Unconfined,
+        clock = { 1234L },
+    )
+
+    @Test
+    fun joinsAndSyncsThroughTheAccount() = runTest {
+        val id = repository.join(AccountProject(account, "trip"))
+
+        val project = repository.observeProject(id).first()!!
+        assertEquals("Trip", project.name)
+        assertEquals(account.name, project.accountName)
+        assertEquals(listOf("Pizza"), repository.observeBills(id).first().map { it.what })
+        assertTrue(shareRequests.isEmpty())
+
+        transport.requests.clear()
+        repository.refresh(id)
+        assertEquals(
+            listOf("/ocs/v2.php/apps/cospend/api/v1/projects/trip", "/ocs/v2.php/apps/cospend/api/v1/projects/trip/bills"),
+            transport.requests.map { it.path },
+        )
+        assertEquals(listOf("lastChanged" to "1700000100"), transport.requests.last().query)
+        assertTrue(transport.requests.all { it.account == account })
+    }
+
+    @Test
+    fun localBillsAreUploadedThroughTheAccount() = runTest {
+        val id = repository.join(AccountProject(account, "trip"))
+        val members = repository.editorData(id).members.associate { it.name to it.id }
+        repository.saveBill(
+            id, null,
+            BillDraft("Taxi", 9.0, members.getValue("Alice"), setOf(members.getValue("Bob")), 1700000300, null, ""),
+        )
+        transport.requests.clear()
+        repository.refresh(id)
+
+        val post = transport.requests.single { it.method == HttpMethod.Post }
+        assertEquals("/ocs/v2.php/apps/cospend/api/v1/projects/trip/bills", post.path)
+        assertTrue(post.jsonBody!!.contains("\"what\":\"Taxi\""), post.jsonBody)
+    }
+
+    @Test
+    fun joiningTheSameAccountProjectTwiceFails() = runTest {
+        val id = repository.join(AccountProject(account, "trip"))
+        val e = assertFailsWith<AlreadyJoinedException> { repository.join(AccountProject(account, "trip")) }
+        assertEquals(id, e.projectId)
+    }
+
+    @Test
+    fun discoversProjectsAndMarksJoinedOnes() = runTest {
+        val before = repository.discoverProjects(account)
+        assertEquals(listOf("Trip", "Old flat"), before.map { it.name }) // archived last
+        assertEquals(listOf(false, true), before.map { it.archived })
+        assertEquals(2, before[0].activeMemberCount)
+        assertTrue(before.all { it.joinedProjectId == null })
+
+        val id = repository.join(AccountProject(account, "trip"))
+        val after = repository.discoverProjects(account)
+        assertEquals(id, after.single { it.projectId == "trip" }.joinedProjectId)
+        assertEquals(listOf(account), repository.observeAccounts().first())
+    }
+
+    @Test
+    fun storesMembersNextcloudUsers() = runTest {
+        val id = repository.join(ProjectLink("https://cloud.example.com", "abcd1234", ""))
+
+        val balances = repository.observeBalances(id).first().members
+        assertEquals("bob", balances.single { it.name == "Bob" }.userId)
+        assertNull(balances.single { it.name == "Alice" }.userId)
+        assertEquals("bob", repository.editorData(id).members.single { it.name == "Bob" }.userId)
+        assertNull(repository.observeProject(id).first()!!.accountName)
+        assertTrue(repository.observeAccounts().first().isEmpty())
+    }
+
+    @Test
+    fun billsCarryThePayersNextcloudUser() = runTest {
+        val id = repository.join(AccountProject(account, "trip"))
+        assertEquals(listOf("bob"), repository.observeBills(id).first().map { it.payerUserId })
+    }
+}
+
+/** Version 1 databases from earlier installs keep their data after the upgrade. */
+class MigrationTest {
+
+    @Test
+    fun migratesVersion1() = runTest {
+        val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
+        driver.execute(null, VERSION_1_PROJECT, 0)
+        driver.execute(null, VERSION_1_MEMBER, 0)
+        driver.execute(
+            null,
+            "INSERT INTO project (server_url, token, password, name, currency_name, access_level, bills_last_changed, last_synced_at) " +
+                "VALUES ('https://cloud.example.com', 'abcd1234', 'pw', 'Trip', '€', 2, 1700000100, 1234)",
+            0,
+        )
+        driver.execute(null, "INSERT INTO member (project_id, remote_id, name, color) VALUES (1, 7, 'Alice', '#ff0000')", 0)
+
+        CloudsplitDatabase.Schema.migrate(driver, 1, CloudsplitDatabase.Schema.version)
+        val db = CloudsplitDatabase(driver)
+
+        assertEquals(2, CloudsplitDatabase.Schema.version)
+        val project = db.projectQueries.selectById(1).executeAsOne()
+        assertEquals("abcd1234", project.token)
+        assertEquals("pw", project.password)
+        assertEquals(1700000100, project.bills_last_changed)
+        assertEquals(1234, project.last_synced_at)
+        assertNull(project.account_name)
+        val member = db.memberQueries.selectByProject(1).executeAsList().single()
+        assertEquals("Alice", member.name)
+        assertEquals("#ff0000", member.color)
+        assertNull(member.user_id)
+
+        db.memberQueries.updateFromRemote("Alice", 1.0, true, "#ff0000", "alice", member.id)
+        assertEquals("alice", db.memberQueries.selectByProject(1).executeAsList().single().user_id)
+    }
+
+    private companion object {
+        // Tables as created by schema version 1 (Cloudsplit 0.1.0).
+        const val VERSION_1_PROJECT = """
+            CREATE TABLE project (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                server_url TEXT NOT NULL,
+                token TEXT NOT NULL,
+                password TEXT NOT NULL,
+                name TEXT NOT NULL,
+                currency_name TEXT NOT NULL DEFAULT '',
+                access_level INTEGER NOT NULL DEFAULT 0,
+                bills_last_changed INTEGER,
+                last_synced_at INTEGER,
+                UNIQUE (server_url, token)
+            )
+        """
+        const val VERSION_1_MEMBER = """
+            CREATE TABLE member (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+                remote_id INTEGER,
+                name TEXT NOT NULL,
+                weight REAL NOT NULL DEFAULT 1.0,
+                activated INTEGER NOT NULL DEFAULT 1,
+                color TEXT,
+                sync_state INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (project_id, remote_id)
+            )
+        """
+    }
+}

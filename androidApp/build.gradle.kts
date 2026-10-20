@@ -43,7 +43,7 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
@@ -60,6 +60,7 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.nextcloud.sso)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

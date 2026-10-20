@@ -19,7 +19,7 @@
     <string name="join_link_hint">Paste the share link of a Cospend project. You find it in Cospend under the project\'s sharing settings.</string>
     <string name="join_link_label">Share link</string>
     <string name="join_link_invalid">This is not a Cospend share link</string>
-    <string name="join_link_needs_account">This link names the project “%1$s” instead of a share token, so it needs a Nextcloud account login, which isn’t supported yet. Create a share link in Cospend under the project’s sharing settings.</string>
+    <string name="join_link_needs_account">This link names the project “%1$s” instead of a share token, so it needs your Nextcloud account: choose it above to find the project. Or create a share link in Cospend under the project’s sharing settings.</string>
     <string name="join_server_label">Nextcloud server</string>
     <string name="join_server_invalid">Enter a server address like cloud.example.com</string>
     <string name="join_project_label">Share token</string>
@@ -31,6 +31,21 @@
     <string name="join_insecure_warning">This server doesn\'t use HTTPS. Your data and password are sent unencrypted.</string>
     <string name="join_joining">Connecting…</string>
     <string name="join_already_joined">You already joined this project</string>
+    <string name="join_account_title">Nextcloud account</string>
+    <string name="join_account_text">Use an account of the Nextcloud app on this phone to see all your Cospend projects, no share link needed.</string>
+    <string name="action_choose_account">Choose account</string>
+    <string name="action_other_account">Other account</string>
+    <string name="join_or_link">Or join with a share link</string>
+
+    <string name="account_projects_title">Cospend projects</string>
+    <string name="account_projects_empty_title">No projects yet</string>
+    <string name="account_projects_empty_text">Projects you create in Cospend or that others share with you appear here.</string>
+    <string name="account_projects_failed">Couldn’t load the projects</string>
+    <string name="account_project_archived">Archived</string>
+    <string name="account_unavailable_title">Account not available</string>
+    <string name="action_join_all">Join all</string>
+    <string name="action_open">Open</string>
+    <string name="action_retry">Try again</string>
 
     <string name="action_more">More options</string>
     <string name="action_refresh">Refresh</string>
@@ -137,5 +152,6 @@
     <string name="error_network">Can\'t reach the server. Check your internet connection and the server address.</string>
     <string name="error_invalid_response">The server\'s answer doesn\'t come from Cospend. Check the server address.</string>
     <string name="error_server">The server reported an error.</string>
+    <string name="error_account_unavailable">The Nextcloud account isn’t available. Check that the Nextcloud app is installed and signed in, then choose the account again.</string>
     <string name="error_rejected">Cospend didn\'t accept a change. It stays on this device until it can be synced.</string>
 </resources>

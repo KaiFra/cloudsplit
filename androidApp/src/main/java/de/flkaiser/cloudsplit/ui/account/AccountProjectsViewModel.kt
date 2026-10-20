@@ -1,0 +1,97 @@
+package de.flkaiser.cloudsplit.ui.account
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.flkaiser.cloudsplit.api.CospendException
+import de.flkaiser.cloudsplit.data.AlreadyJoinedException
+import de.flkaiser.cloudsplit.data.DiscoveredProject
+import de.flkaiser.cloudsplit.data.ProjectRepository
+import de.flkaiser.cloudsplit.link.AccountProject
+import de.flkaiser.cloudsplit.nextcloud.AccountInfo
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class AccountProjectsUiState(
+    val loading: Boolean = true,
+    /** Null until loaded. */
+    val projects: List<DiscoveredProject>? = null,
+    /** Project IDs being joined right now. */
+    val joining: Set<String> = emptySet(),
+    /** Shown once, then dismissed. */
+    val error: Throwable? = null,
+) {
+    /** Projects "Join all" would join: not joined yet and not archived. */
+    val joinable: List<DiscoveredProject> =
+        projects.orEmpty().filter { it.joinedProjectId == null && !it.archived && it.projectId !in joining }
+}
+
+/** Lists the Cospend projects of a Nextcloud account and joins them. [account] null if it isn't available. */
+class AccountProjectsViewModel(
+    private val repository: ProjectRepository,
+    val account: AccountInfo?,
+) : ViewModel() {
+    private val _state = MutableStateFlow(
+        if (account == null) {
+            AccountProjectsUiState(
+                loading = false,
+                error = CospendException(CospendException.Kind.AccountUnavailable),
+            )
+        } else {
+            AccountProjectsUiState()
+        }
+    )
+    val state: StateFlow<AccountProjectsUiState> = _state.asStateFlow()
+
+    init {
+        load()
+    }
+
+    fun load() {
+        val account = account ?: return
+        _state.update { it.copy(loading = true) }
+        viewModelScope.launch {
+            try {
+                val projects = repository.discoverProjects(account.account)
+                _state.update { it.copy(loading = false, projects = projects) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(loading = false, error = e) }
+            }
+        }
+    }
+
+    fun join(projectId: String) {
+        val account = account ?: return
+        if (projectId in _state.value.joining) return
+        _state.update { it.copy(joining = it.joining + projectId) }
+        viewModelScope.launch {
+            val joinedId = try {
+                repository.join(AccountProject(account.account, projectId))
+            } catch (e: AlreadyJoinedException) {
+                e.projectId
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(joining = it.joining - projectId, error = e) }
+                return@launch
+            }
+            _state.update { state ->
+                state.copy(
+                    joining = state.joining - projectId,
+                    projects = state.projects?.map {
+                        if (it.projectId == projectId) it.copy(joinedProjectId = joinedId) else it
+                    },
+                )
+            }
+        }
+    }
+
+    fun joinAll() = _state.value.joinable.forEach { join(it.projectId) }
+
+    fun dismissError() = _state.update { it.copy(error = null) }
+}

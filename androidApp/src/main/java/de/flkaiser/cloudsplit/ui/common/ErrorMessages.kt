@@ -15,6 +15,7 @@ fun errorMessage(error: Throwable): String {
             CospendException.Kind.Rejected -> R.string.error_rejected
             CospendException.Kind.Network -> R.string.error_network
             CospendException.Kind.InvalidResponse -> R.string.error_invalid_response
+            CospendException.Kind.AccountUnavailable -> R.string.error_account_unavailable
             CospendException.Kind.Server, null -> R.string.error_server
         }
     )

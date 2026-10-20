@@ -1,7 +1,8 @@
--- A joined Cospend project, accessed through a share token.
+-- A joined Cospend project, accessed through a share token or a Nextcloud account.
 CREATE TABLE project (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     server_url TEXT NOT NULL,
+    -- Share token, or the project ID for projects joined with an account.
     token TEXT NOT NULL,
     password TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -11,6 +12,9 @@ CREATE TABLE project (
     bills_last_changed INTEGER,
     -- Local time of the last successful sync, epoch millis.
     last_synced_at INTEGER,
+    -- Name of the Nextcloud app account the project is accessed with; null for share links.
+    -- Added in schema version 2, so it comes last (see 1.sqm).
+    account_name TEXT,
     UNIQUE (server_url, token)
 );
 
@@ -21,8 +25,8 @@ selectByRemote:
 SELECT * FROM project WHERE server_url = ? AND token = ?;
 
 insert:
-INSERT INTO project (server_url, token, password, name, currency_name, access_level)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO project (server_url, token, password, name, currency_name, access_level, account_name)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 lastInsertRowId:
 SELECT last_insert_rowid();
@@ -35,6 +39,10 @@ UPDATE project SET bills_last_changed = ?, last_synced_at = ? WHERE id = ?;
 
 delete:
 DELETE FROM project WHERE id = ?;
+
+-- Accounts that have joined projects, to offer them again.
+accounts:
+SELECT DISTINCT account_name, server_url FROM project WHERE account_name IS NOT NULL ORDER BY account_name;
 
 summaries:
 SELECT

@@ -38,6 +38,8 @@ data class ProjectInfoDto(
     val name: String,
     @SerialName("currencyname") val currencyName: String? = null,
     @SerialName("myaccesslevel") val myAccessLevel: Int = 0,
+    /** Unix seconds when the project was archived, null if it isn't. */
+    @SerialName("archived_ts") val archivedTs: Long? = null,
     val members: List<MemberDto> = emptyList(),
     @Serializable(with = CategoryMapSerializer::class)
     val categories: Map<String, CategoryDto> = emptyMap(),
@@ -52,6 +54,8 @@ data class MemberDto(
     val weight: Double = 1.0,
     val activated: Boolean = true,
     val color: ColorDto? = null,
+    /** Nextcloud user the member is linked to, null for members that are just a name. */
+    @SerialName("userid") val userId: String? = null,
 )
 
 @Serializable

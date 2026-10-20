@@ -21,7 +21,8 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 ## :sparkles: Features
 
-* join Cospend projects with a share link, a QR code or your Nextcloud account
+* join Cospend projects with a share link, a QR code or the account of the Nextcloud app, which finds all your projects
+* profile pictures of members with a Nextcloud account
 * see all bills of a project and manage them, even offline: changes sync when you are back online
 * see who owes whom and get a settlement plan with as few transfers as possible
 * project statistics per member and category
@@ -36,7 +37,8 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Settle up: fewest payments or all through one member, share the plan, record payments
 - [ ] Join via QR code, sync in the background
 - [ ] Statistics, sharing projects
-- [ ] Nextcloud account login (Login Flow v2) and Nextcloud SSO
+- [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
+- [ ] Nextcloud account login without the Nextcloud app (Login Flow v2)
 - [ ] Polish, translations, F-Droid metadata
 
 ## :eyes: Screenshots
@@ -49,7 +51,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 * Android >= 8.0 on an arm64 device
 * A Nextcloud instance with the [Cospend](https://apps.nextcloud.com/apps/cospend) app installed
-* To join a project you need either a Cospend share link or a Nextcloud account on that instance
+* To join a project you need either a Cospend share link or the [Nextcloud app](https://f-droid.org/packages/com.nextcloud.client/) signed in to that instance
 
 ## :inbox_tray: Download
 

@@ -14,7 +14,7 @@ import io.ktor.http.isSecure
  * @param projectId share token of the project (Cospend's public API only accepts share tokens).
  * @param password project password, empty if the share has none.
  */
-data class ProjectLink(val serverUrl: String, val projectId: String, val password: String) {
+data class ProjectLink(override val serverUrl: String, val projectId: String, val password: String) : ProjectAccess {
 
     val isSecure: Boolean get() = Url(serverUrl).protocol.isSecure()
 

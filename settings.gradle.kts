@@ -11,6 +11,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Nextcloud's single sign-on library is only published on JitPack; take nothing else from there.
+        maven("https://jitpack.io") {
+            content { includeGroup("com.github.nextcloud") }
+        }
     }
 }
 

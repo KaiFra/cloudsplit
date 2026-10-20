@@ -13,6 +13,9 @@ import de.flkaiser.cloudsplit.domain.Balances
 import de.flkaiser.cloudsplit.domain.BillShare
 import de.flkaiser.cloudsplit.domain.Settlement
 import de.flkaiser.cloudsplit.domain.Transfer
+import de.flkaiser.cloudsplit.link.AccountProject
+import de.flkaiser.cloudsplit.link.NextcloudAccount
+import de.flkaiser.cloudsplit.link.ProjectAccess
 import de.flkaiser.cloudsplit.link.ProjectLink
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
@@ -42,9 +45,22 @@ data class ProjectDetails(
     val name: String,
     val currencyName: String,
     val serverUrl: String,
+    /** Nextcloud app account the project was joined with, null for share links. */
+    val accountName: String?,
     val lastSyncedAt: Long?,
     /** Share links below participant level can only view. */
     val canEdit: Boolean,
+)
+
+/** A project found in a Nextcloud account. */
+data class DiscoveredProject(
+    /** Cospend project ID */
+    val projectId: String,
+    val name: String,
+    val activeMemberCount: Int,
+    val archived: Boolean,
+    /** Local id if the project was already joined on this device. */
+    val joinedProjectId: Long?,
 )
 
 data class BillItem(
@@ -56,6 +72,8 @@ data class BillItem(
     val categoryIcon: String?,
     val payerName: String,
     val payerColor: String?,
+    /** Nextcloud user of the payer, for the profile picture. */
+    val payerUserId: String?,
     val owerCount: Long,
     /** Changed locally and not synced yet. */
     val pending: Boolean,
@@ -65,6 +83,8 @@ data class MemberBalance(
     val memberId: Long,
     val name: String,
     val color: String?,
+    /** Nextcloud user of the member, for the profile picture. */
+    val userId: String?,
     val activated: Boolean,
     val balanceCents: Long,
 )
@@ -84,13 +104,24 @@ data class BillDraft(
     val comment: String,
 )
 
-data class MemberOption(val id: Long, val name: String, val color: String?, val weight: Double, val activated: Boolean)
+data class MemberOption(
+    val id: Long,
+    val name: String,
+    val color: String?,
+    val weight: Double,
+    val activated: Boolean,
+    /** Nextcloud user of the member, for the profile picture. */
+    val userId: String? = null,
+)
 
 data class CategoryOption(val id: Long, val name: String, val icon: String?)
 
 /** Everything the bill editor offers to choose from. */
 data class BillEditorData(
     val currencyName: String,
+    /** Where the project lives, to load profile pictures. */
+    val serverUrl: String,
+    val accountName: String?,
     val members: List<MemberOption>,
     val categories: List<CategoryOption>,
     /** Payer for a new bill: whoever paid the latest one. */
@@ -150,17 +181,20 @@ class ProjectRepository(
         db.projectQueries.selectById(projectId).asFlow().mapToOneOrNull(ioDispatcher).map { project ->
             project?.let {
                 ProjectDetails(
-                    it.id, it.name, it.currency_name, it.server_url, it.last_synced_at,
+                    it.id, it.name, it.currency_name, it.server_url, it.account_name, it.last_synced_at,
                     canEdit = it.access_level >= AccessLevel.PARTICIPANT,
                 )
             }
         }
 
     fun observeBills(projectId: Long): Flow<List<BillItem>> =
-        db.billQueries.listForProject(projectId) { id, what, amount, timestamp, categoryId, syncState, payerName, payerColor, categoryIcon, owerCount ->
+        db.billQueries.listForProject(projectId) { id, what, amount, timestamp, categoryId, syncState, payerName, payerColor, payerUserId, categoryIcon, owerCount ->
             // Cospend's built-in reimbursement category isn't part of the project's categories.
             val icon = if (categoryId == REIMBURSEMENT_CATEGORY_ID) REIMBURSEMENT_ICON else categoryIcon
-            BillItem(id, what, amount, timestamp, icon, payerName, payerColor, owerCount, syncState != SyncState.SYNCED)
+            BillItem(
+                id, what, amount, timestamp, icon, payerName, payerColor, payerUserId, owerCount,
+                pending = syncState != SyncState.SYNCED,
+            )
         }.asFlow().mapToList(ioDispatcher)
 
     fun observeBalances(projectId: Long): Flow<ProjectBalances> = combine(
@@ -174,22 +208,23 @@ class ProjectRepository(
         val memberBalances = members
             // Deactivated members only matter while they still owe or are owed money.
             .filter { it.activated || balances[it.id] != 0L }
-            .map { MemberBalance(it.id, it.name, it.color, it.activated, balances[it.id] ?: 0L) }
+            .map { MemberBalance(it.id, it.name, it.color, it.user_id, it.activated, balances[it.id] ?: 0L) }
             .sortedByDescending { it.balanceCents }
         ProjectBalances(memberBalances, Settlement.optimal(balances))
     }
 
     /** Fetches the project from the server and stores it locally. Returns the local project id. */
-    suspend fun join(link: ProjectLink): Long = withContext(ioDispatcher) {
-        db.projectQueries.selectByRemote(link.serverUrl, link.projectId).executeAsOneOrNull()?.let {
+    suspend fun join(access: ProjectAccess): Long = withContext(ioDispatcher) {
+        val remote = access.remote()
+        db.projectQueries.selectByRemote(access.serverUrl, remote.token).executeAsOneOrNull()?.let {
             throw AlreadyJoinedException(it.id)
         }
-        val info = api.getProject(link)
-        val bills = api.getBills(link)
+        val info = api.getProject(access)
+        val bills = api.getBills(access)
         db.transactionWithResult {
             db.projectQueries.insert(
-                link.serverUrl, link.projectId, link.password, info.name,
-                info.currencyName.orEmpty(), info.myAccessLevel.toLong(),
+                access.serverUrl, remote.token, remote.password, info.name,
+                info.currencyName.orEmpty(), info.myAccessLevel.toLong(), remote.accountName,
             )
             val projectId = db.projectQueries.lastInsertRowId().executeAsOne()
             applyProjectInfo(projectId, info)
@@ -203,26 +238,59 @@ class ProjectRepository(
     suspend fun refresh(projectId: Long) = withContext(ioDispatcher) {
         syncMutex.withLock {
             val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
-            val link = ProjectLink(project.server_url, project.token, project.password)
-            val info = api.getProject(link)
-            val bills = api.getBills(link, project.bills_last_changed)
+            val access = project.access()
+            val info = api.getProject(access)
+            val bills = api.getBills(access, project.bills_last_changed)
             db.transaction {
                 applyProjectInfo(projectId, info)
                 applyBills(projectId, bills)
                 db.projectQueries.updateSynced(bills.timestamp, clock(), projectId)
             }
-            push(projectId, link)
+            push(projectId, access)
         }
+    }
+
+    /** Cospend projects of the [account] on the server, with the ones already joined here marked. */
+    suspend fun discoverProjects(account: NextcloudAccount): List<DiscoveredProject> = withContext(ioDispatcher) {
+        api.listProjects(account).map { info ->
+            DiscoveredProject(
+                projectId = info.id,
+                name = info.name,
+                activeMemberCount = info.members.count { it.activated },
+                archived = info.archivedTs != null,
+                joinedProjectId = db.projectQueries.selectByRemote(account.serverUrl, info.id).executeAsOneOrNull()?.id,
+            )
+        }.sortedWith(compareBy({ it.archived }, { it.name.lowercase() }))
+    }
+
+    /** Accounts that projects on this device were joined with, to offer them again. */
+    fun observeAccounts(): Flow<List<NextcloudAccount>> =
+        db.projectQueries.accounts { name, serverUrl -> NextcloudAccount(name!!, serverUrl) }
+            .asFlow().mapToList(ioDispatcher)
+
+    /** How a stored project is reached on the server. */
+    private fun de.flkaiser.cloudsplit.db.Project.access(): ProjectAccess = when (val account = account_name) {
+        null -> ProjectLink(server_url, token, password)
+        else -> AccountProject(NextcloudAccount(account, server_url), token)
+    }
+
+    private class RemoteKey(val token: String, val password: String, val accountName: String?)
+
+    private fun ProjectAccess.remote(): RemoteKey = when (this) {
+        is ProjectLink -> RemoteKey(projectId, password, null)
+        is AccountProject -> RemoteKey(projectId, "", account.name)
     }
 
     suspend fun editorData(projectId: Long): BillEditorData = withContext(ioDispatcher) {
         val project = db.projectQueries.selectById(projectId).executeAsOne()
         val members = db.memberQueries.selectByProject(projectId).executeAsList()
-            .map { MemberOption(it.id, it.name, it.color, it.weight, it.activated) }
+            .map { MemberOption(it.id, it.name, it.color, it.weight, it.activated, it.user_id) }
         val categories = db.categoryQueries.selectCategories(projectId).executeAsList()
             .map { CategoryOption(it.remote_id, it.name, it.icon) }
         BillEditorData(
             currencyName = project.currency_name,
+            serverUrl = project.server_url,
+            accountName = project.account_name,
             members = members,
             categories = categories,
             defaultPayerId = db.billQueries.lastPayer(projectId).executeAsOneOrNull()
@@ -298,13 +366,13 @@ class ProjectRepository(
      * Uploads local changes. A bill the server rejects stays pending and the first error is thrown
      * after trying the rest; connection problems stop right away.
      */
-    private suspend fun push(projectId: Long, link: ProjectLink) {
+    private suspend fun push(projectId: Long, access: ProjectAccess) {
         var firstError: CospendException? = null
         for (bill in db.billQueries.selectPending(projectId).executeAsList()) {
             try {
                 when (bill.sync_state) {
                     SyncState.DELETED -> {
-                        bill.remote_id?.let { api.deleteBill(link, it) }
+                        bill.remote_id?.let { api.deleteBill(access, it) }
                         db.billQueries.deleteById(bill.id)
                     }
                     SyncState.ADDED, SyncState.EDITED -> {
@@ -323,10 +391,10 @@ class ProjectRepository(
                         )
                         val remoteId = bill.remote_id
                         if (bill.sync_state == SyncState.EDITED && remoteId != null) {
-                            api.editBill(link, remoteId, payload)
+                            api.editBill(access, remoteId, payload)
                             db.billQueries.markSynced(remoteId, bill.id)
                         } else {
-                            db.billQueries.markSynced(api.createBill(link, payload), bill.id)
+                            db.billQueries.markSynced(api.createBill(access, payload), bill.id)
                         }
                     }
                 }
@@ -353,9 +421,9 @@ class ProjectRepository(
             val color = member.color?.toHex()
             val localId = localMembers[member.id]
             if (localId == null) {
-                db.memberQueries.insert(projectId, member.id, member.name, member.weight, member.activated, color)
+                db.memberQueries.insert(projectId, member.id, member.name, member.weight, member.activated, color, member.userId)
             } else {
-                db.memberQueries.updateFromRemote(member.name, member.weight, member.activated, color, localId)
+                db.memberQueries.updateFromRemote(member.name, member.weight, member.activated, color, member.userId, localId)
             }
         }
 

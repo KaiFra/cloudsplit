@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.data.BillEditorData
+import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.data.REIMBURSEMENT_CATEGORY_ID
 import de.flkaiser.cloudsplit.data.REIMBURSEMENT_ICON
 import de.flkaiser.cloudsplit.ui.common.Avatar
@@ -142,6 +143,7 @@ private fun BillFormContent(
     modifier: Modifier = Modifier,
 ) {
     val form = state.form
+    val avatarSource = remember(data.serverUrl, data.accountName) { AvatarSource(data.serverUrl, data.accountName) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (state.isNew) focus.requestFocus() }
 
@@ -187,7 +189,7 @@ private fun BillFormContent(
                     selected = member.id == form.payerId,
                     onClick = { onChange { it.copy(payerId = member.id) } },
                     label = { Text(member.name) },
-                    leadingIcon = { Avatar(member.name, member.color, size = 24.dp) },
+                    leadingIcon = { Avatar(member.name, member.color, userId = member.userId, source = avatarSource, size = 24.dp) },
                 )
             }
         }
@@ -211,7 +213,7 @@ private fun BillFormContent(
                 val selected = member.id in form.owerIds
                 ListItem(
                     modifier = Modifier.clickable { onToggleOwer(member.id) },
-                    leadingContent = { Avatar(member.name, member.color, size = 32.dp) },
+                    leadingContent = { Avatar(member.name, member.color, userId = member.userId, source = avatarSource, size = 32.dp) },
                     headlineContent = { Text(member.name) },
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
