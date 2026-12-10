@@ -12,6 +12,10 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 - GitHub releases: pushing a version tag builds a signed release APK and publishes it with the notes from this changelog
 
+### Fixed
+
+- The switch between share link and manual entry on the join screen no longer jumps when you change it
+
 ## [0.1.0] - 2026-10-18
 
 First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster with Kotlin, Jetpack Compose and Material 3, focused on Nextcloud Cospend.

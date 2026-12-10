@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -169,6 +170,10 @@ private fun JoinProjectContent(
                         selected = state.mode == mode,
                         onClick = { onModeChange(mode) },
                         shape = SegmentedButtonDefaults.itemShape(index, JoinMode.entries.size),
+                        // The default check mark slides in next to the selected label, which shifts the
+                        // labels sideways and wraps "Enter manually" onto a second line on narrow screens,
+                        // so the whole row jumps. The filled background already marks the selection.
+                        icon = {},
                     ) {
                         Text(
                             stringResource(
@@ -176,7 +181,9 @@ private fun JoinProjectContent(
                                     JoinMode.Link -> R.string.join_mode_link
                                     JoinMode.Manual -> R.string.join_mode_manual
                                 }
-                            )
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
