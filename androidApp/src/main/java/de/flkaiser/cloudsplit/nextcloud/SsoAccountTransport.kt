@@ -53,7 +53,10 @@ class SsoAccountTransport(context: Context) : AccountTransport {
         jsonBody: String?,
     ): RawResponse = withContext(Dispatchers.IO) {
         val requestHeaders = buildMap<String, List<String>> {
-            headers.forEach { (name, value) -> put(name, listOf(value)) }
+            headers.forEach { (name, value) ->
+                // The SSO library adds this header itself and rejects requests that already carry it.
+                if (!name.equals(OCS_API_REQUEST, ignoreCase = true)) put(name, listOf(value))
+            }
             if (jsonBody != null) put("Content-Type", listOf("application/json"))
         }
         val request = NextcloudRequest.Builder()
@@ -79,6 +82,10 @@ class SsoAccountTransport(context: Context) : AccountTransport {
                 e,
             )
         }
+    }
+
+    private companion object {
+        const val OCS_API_REQUEST = "OCS-APIRequest"
     }
 
     private fun Exception.isAccountProblem() =
