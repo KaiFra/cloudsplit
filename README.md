@@ -13,7 +13,7 @@ Cloudsplit is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/mo
 built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
 It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
 
-> **Work in progress:** you can join projects with a share link, add, edit and delete bills, and settle up. See the roadmap below.
+> **Work in progress:** you can join projects with a share link or your Nextcloud account, add, edit and delete bills, settle up and get notified about new bills. See the roadmap below.
 
 What makes it different from other shared budget managers?
 
@@ -25,7 +25,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * profile pictures of members with a Nextcloud account
 * see all bills of a project and manage them, even offline: changes sync when you are back online
 * see who owes whom and get a settlement plan with as few transfers as possible
-* get notified about new bills, without Google services
+* get notified about new bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
 * project statistics per member and category
 * share projects as link or QR code
 * Material You: colors follow your wallpaper, with light and dark theme
@@ -36,11 +36,11 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Join projects with a share link, bills list and balances (read-only, synced from the server)
 - [x] Add, edit and delete bills offline and sync them back
 - [x] Settle up: fewest payments or all through one member, share the plan, record payments
+- [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
 - [x] Sync in the background and notify about new bills
 - [ ] Join via QR code
 - [ ] Notifications when others change or delete bills
 - [ ] Statistics, sharing projects
-- [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
 - [ ] Nextcloud account login without the Nextcloud app (Login Flow v2)
 - [ ] Polish, translations, F-Droid metadata
 
@@ -55,6 +55,11 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * Android >= 8.0 on an arm64 device
 * A Nextcloud instance with the [Cospend](https://apps.nextcloud.com/apps/cospend) app installed
 * To join a project you need either a Cospend share link or the [Nextcloud app](https://f-droid.org/packages/com.nextcloud.client/) signed in to that instance
+
+## :bell: Notifications
+
+Cospend can't push changes, so Cloudsplit checks your projects in the background. Choose how often in the settings.
+Android may delay these checks to save battery; if notifications arrive late, set the battery usage of Cloudsplit to *Unrestricted*.
 
 ## :inbox_tray: Download
 
