@@ -7,6 +7,7 @@ on:
     branches-ignore: [main]
     paths:
       - androidApp/src/test/java/de/flkaiser/cloudsplit/ScreenshotTest.kt
+      - androidApp/src/main/java/de/flkaiser/cloudsplit/ui/**
       - .github/workflows/screenshots.yml
 
 permissions:
@@ -31,8 +32,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Starts from an empty folder, so renamed or removed screenshots don't linger.
       - name: Render
-        run: ./gradlew :androidApp:testDebugUnitTest --tests '*ScreenshotTest*' 2>&1 | tee gradle.log; exit ${PIPESTATUS[0]}
+        run: rm -f fastlane/metadata/android/en-US/images/phoneScreenshots/*.png && ./gradlew :androidApp:testDebugUnitTest --tests '*ScreenshotTest*' 2>&1 | tee gradle.log; exit ${PIPESTATUS[0]}
 
       - name: Annotate failures
         if: failure()
@@ -64,7 +66,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add fastlane/metadata/android/en-US/images/phoneScreenshots
+          git add -A fastlane/metadata/android/en-US/images/phoneScreenshots
           if git diff --cached --quiet; then
             echo "Screenshots unchanged"
           else

@@ -79,10 +79,7 @@ class ScreenshotTest {
     fun statistics() = capture("5_statistics") { Project(tab = 2) }
 
     @Test
-    fun statisticsDark() = capture("6_statistics_dark", dark = true) { Project(tab = 2) }
-
-    @Test
-    fun share() = capture("7_share") {
+    fun share() = capture("6_share") {
         Box {
             Project(tab = 0)
             ShareProjectSheet(PROJECT.name, PROJECT.shareLink!!, onDismiss = {})
@@ -90,7 +87,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun editBill() = capture("8_edit_bill") {
+    fun editBill() = capture("7_edit_bill") {
         val fondue = Sample.bills.first { it.what == "Fondue dinner" }
         EditBillContent(
             state = EditBillUiState(
@@ -121,6 +118,9 @@ class ScreenshotTest {
             onToggleAll = {},
         )
     }
+
+    @Test
+    fun billsDark() = capture("8_bills_dark", dark = true) { Project(tab = 0) }
 
     private fun capture(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         compose.setContent {
