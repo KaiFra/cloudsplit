@@ -1,11 +1,15 @@
 package de.flkaiser.cloudsplit
 
 import android.app.Application
+import de.flkaiser.cloudsplit.api.AppPasswordTransport
 import de.flkaiser.cloudsplit.api.CospendApi
+import de.flkaiser.cloudsplit.api.NextcloudLogin
 import de.flkaiser.cloudsplit.api.createCospendHttpClient
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.db.createAndroidDatabase
+import de.flkaiser.cloudsplit.nextcloud.AppPasswordLogins
 import de.flkaiser.cloudsplit.nextcloud.AvatarLoader
+import de.flkaiser.cloudsplit.nextcloud.NextcloudAccountTransport
 import de.flkaiser.cloudsplit.nextcloud.NextcloudAccounts
 import de.flkaiser.cloudsplit.nextcloud.SsoAccountTransport
 import de.flkaiser.cloudsplit.sync.BillNotifications
@@ -28,7 +32,17 @@ class CloudsplitApplication : Application() {
 /** Manual dependency wiring; small enough that a DI framework isn't worth it yet. */
 class AppContainer(application: Application) {
     private val httpClient = createCospendHttpClient(OkHttp.create())
-    private val accountTransport = SsoAccountTransport(application)
+
+    /** Accounts Cloudsplit logged in to itself with Login Flow v2. */
+    val appPasswordLogins = AppPasswordLogins(application)
+
+    val nextcloudLogin = NextcloudLogin(httpClient)
+
+    private val accountTransport = NextcloudAccountTransport(
+        logins = appPasswordLogins,
+        appPassword = AppPasswordTransport(httpClient, appPasswordLogins::get),
+        sso = SsoAccountTransport(application),
+    )
 
     val repository = ProjectRepository(
         db = createAndroidDatabase(application),
@@ -37,8 +51,8 @@ class AppContainer(application: Application) {
         clock = System::currentTimeMillis,
     )
 
-    /** Accounts of the Nextcloud Files app, used through single sign-on. */
-    val nextcloudAccounts = NextcloudAccounts(application)
+    /** Own logins and accounts of the Nextcloud Files app, used through single sign-on. */
+    val nextcloudAccounts = NextcloudAccounts(application, appPasswordLogins)
 
     val avatarLoader = AvatarLoader(application, httpClient, accountTransport)
 

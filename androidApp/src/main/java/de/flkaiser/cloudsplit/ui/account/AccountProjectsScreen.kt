@@ -13,9 +13,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
@@ -35,7 +37,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -62,10 +67,37 @@ import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 fun AccountProjectsScreen(accountName: String, onBack: () -> Unit, onOpenProject: (projectId: Long) -> Unit) {
     val container = appContainer()
     val viewModel = viewModel(key = "account-$accountName") {
-        AccountProjectsViewModel(container.repository, container.nextcloudAccounts.get(accountName))
+        AccountProjectsViewModel(
+            container.repository,
+            container.nextcloudAccounts.get(accountName),
+            container.appPasswordLogins,
+            container.nextcloudLogin,
+            container.appScope,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    var confirmLogOut by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(state.loggedOut) {
+        if (state.loggedOut) onBack()
+    }
+    if (confirmLogOut && viewModel.account != null) {
+        AlertDialog(
+            onDismissRequest = { confirmLogOut = false },
+            title = { Text(stringResource(R.string.log_out_title)) },
+            text = { Text(stringResource(R.string.log_out_text, viewModel.account.displayName)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLogOut = false
+                    viewModel.logOut()
+                }) { Text(stringResource(R.string.action_log_out)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLogOut = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
 
     val error = state.error
     val errorText = error?.let { errorMessage(it) }
@@ -86,6 +118,7 @@ fun AccountProjectsScreen(accountName: String, onBack: () -> Unit, onOpenProject
         onJoin = viewModel::join,
         onJoinAll = viewModel::joinAll,
         onOpenProject = onOpenProject,
+        onLogOut = { confirmLogOut = true },
     )
 }
 
@@ -100,6 +133,7 @@ private fun AccountProjectsContent(
     onJoin: (String) -> Unit,
     onJoinAll: () -> Unit,
     onOpenProject: (Long) -> Unit,
+    onLogOut: () -> Unit,
 ) {
     Scaffold(
         topBar = {
@@ -117,6 +151,11 @@ private fun AccountProjectsContent(
                     if (account != null) {
                         IconButton(onClick = onRefresh, enabled = !state.loading) {
                             Icon(Icons.Filled.Refresh, stringResource(R.string.action_refresh))
+                        }
+                    }
+                    if (account?.loggedIn == true) {
+                        IconButton(onClick = onLogOut) {
+                            Icon(Icons.AutoMirrored.Filled.Logout, stringResource(R.string.action_log_out))
                         }
                     }
                 },
@@ -258,7 +297,7 @@ private fun AccountProjectsPreview() {
                 joining = setOf("flat"),
             ),
             snackbarHostState = remember { SnackbarHostState() },
-            onBack = {}, onRefresh = {}, onJoin = {}, onJoinAll = {}, onOpenProject = {},
+            onBack = {}, onRefresh = {}, onJoin = {}, onJoinAll = {}, onOpenProject = {}, onLogOut = {},
         )
     }
 }

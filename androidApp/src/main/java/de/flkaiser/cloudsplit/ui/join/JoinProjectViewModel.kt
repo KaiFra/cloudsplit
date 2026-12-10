@@ -8,10 +8,13 @@ import de.flkaiser.cloudsplit.link.AccountProjectLink
 import de.flkaiser.cloudsplit.link.NextcloudAccount
 import de.flkaiser.cloudsplit.link.ProjectLink
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,15 +50,20 @@ data class JoinUiState(
     }
 }
 
+/** @param loggedInAccounts accounts Cloudsplit logged in to itself, offered even without joined projects. */
 class JoinProjectViewModel(
     private val repository: ProjectRepository,
     initialLink: String? = null,
+    loggedInAccounts: Flow<List<NextcloudAccount>> = flowOf(emptyList()),
 ) : ViewModel() {
     private val _state = MutableStateFlow(JoinUiState(linkText = initialLink.orEmpty()))
     val state: StateFlow<JoinUiState> = _state.asStateFlow()
 
-    /** Nextcloud app accounts used before, offered as shortcuts. */
-    val recentAccounts: StateFlow<List<NextcloudAccount>> = repository.observeAccounts()
+    /** Accounts logged in or used before, offered as shortcuts. */
+    val recentAccounts: StateFlow<List<NextcloudAccount>> =
+        combine(repository.observeAccounts(), loggedInAccounts) { used, loggedIn ->
+            (used + loggedIn).distinctBy { it.name }.sortedBy { it.name.lowercase() }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setMode(mode: JoinMode) = _state.update { current ->

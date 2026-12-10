@@ -36,6 +36,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -87,9 +88,12 @@ fun JoinProjectScreen(
     onBack: () -> Unit,
     onJoined: (projectId: Long) -> Unit,
     onAccountChosen: (accountName: String) -> Unit,
+    onLogin: () -> Unit,
 ) {
     val container = appContainer()
-    val viewModel = viewModel { JoinProjectViewModel(container.repository, initialLink) }
+    val viewModel = viewModel {
+        JoinProjectViewModel(container.repository, initialLink, container.appPasswordLogins.accounts)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recentAccounts by viewModel.recentAccounts.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -125,6 +129,7 @@ fun JoinProjectScreen(
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onChooseAccount = { pickAccount.launch(Unit) },
+        onLogin = onLogin,
         onRecentAccount = { onAccountChosen(it.name) },
         onModeChange = viewModel::setMode,
         onLinkTextChange = viewModel::setLinkText,
@@ -144,6 +149,7 @@ private fun JoinProjectContent(
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onChooseAccount: () -> Unit,
+    onLogin: () -> Unit,
     onRecentAccount: (NextcloudAccount) -> Unit,
     onModeChange: (JoinMode) -> Unit,
     onLinkTextChange: (String) -> Unit,
@@ -192,7 +198,7 @@ private fun JoinProjectContent(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            AccountCard(recentAccounts, onChooseAccount, onRecentAccount)
+            AccountCard(recentAccounts, onLogin, onChooseAccount, onRecentAccount)
             Text(
                 stringResource(R.string.join_or_link),
                 style = MaterialTheme.typography.titleSmall,
@@ -237,10 +243,14 @@ private fun JoinProjectContent(
     }
 }
 
-/** Joining with an account of the Nextcloud app lists all its projects, no share link needed. */
+/**
+ * Joining with a Nextcloud account lists all its projects, no share link needed: logged in here with
+ * Login Flow v2, or an account of the Nextcloud app.
+ */
 @Composable
 private fun AccountCard(
     recentAccounts: List<NextcloudAccount>,
+    onLogin: () -> Unit,
     onChooseAccount: () -> Unit,
     onRecentAccount: (NextcloudAccount) -> Unit,
 ) {
@@ -262,8 +272,9 @@ private fun AccountCard(
                     leadingIcon = { Icon(Icons.Outlined.Cloud, contentDescription = null, Modifier.size(18.dp)) },
                 )
             }
-            FilledTonalButton(onClick = onChooseAccount) {
-                Text(stringResource(if (recentAccounts.isEmpty()) R.string.action_choose_account else R.string.action_other_account))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = onLogin) { Text(stringResource(R.string.action_log_in)) }
+                OutlinedButton(onClick = onChooseAccount) { Text(stringResource(R.string.action_nextcloud_app)) }
             }
         }
     }
@@ -448,7 +459,7 @@ private fun JoinProjectPreview() {
             state = JoinUiState(linkText = "https://cloud.example.com/index.php/apps/cospend/s/abc123"),
             recentAccounts = listOf(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com")),
             snackbarHostState = remember { SnackbarHostState() },
-            onBack = {}, onChooseAccount = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onLinkPasswordChange = {},
+            onBack = {}, onChooseAccount = {}, onLogin = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onLinkPasswordChange = {},
             onServerChange = {}, onProjectIdChange = {}, onPasswordChange = {}, onJoin = {},
         )
     }
