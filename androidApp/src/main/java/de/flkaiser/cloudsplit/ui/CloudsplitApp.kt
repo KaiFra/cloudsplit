@@ -24,6 +24,7 @@ import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
+import de.flkaiser.cloudsplit.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -39,6 +40,9 @@ data class ProjectRoute(val projectId: Long)
 
 @Serializable
 object AboutRoute
+
+@Serializable
+object SettingsRoute
 
 /** @param billId local id of the bill to edit, null for a new one. */
 @Serializable
@@ -77,8 +81,12 @@ fun CloudsplitApp(
             ProjectsScreen(
                 onJoinProject = { navController.navigate(JoinProjectRoute()) },
                 onOpenProject = { navController.navigate(ProjectRoute(it)) },
+                onSettings = { navController.navigate(SettingsRoute) },
                 onAbout = { navController.navigate(AboutRoute) },
             )
+        }
+        composable<SettingsRoute> {
+            SettingsScreen(onBack = { navController.popBackStack() })
         }
         composable<AboutRoute> {
             AboutScreen(onBack = { navController.popBackStack() })

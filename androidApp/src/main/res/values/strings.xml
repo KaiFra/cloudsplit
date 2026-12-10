@@ -152,6 +152,22 @@
     </plurals>
     <string name="notification_more">+%d more</string>
 
+    <string name="action_settings">Settings</string>
+    <string name="settings_title">Settings</string>
+    <string name="settings_sync_title">Check for new bills</string>
+    <string name="settings_sync_text">Cospend can\'t push changes to the app, so Cloudsplit checks your projects in the background, notifies you about new bills and uploads bills saved offline. Android may delay checks to save battery.</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">Every minute</item>
+        <item quantity="other">Every %d minutes</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Every hour</item>
+        <item quantity="other">Every %d hours</item>
+    </plurals>
+    <string name="sync_interval_off">Never, only when you refresh</string>
+    <string name="settings_notifications">Notifications</string>
+    <string name="settings_notifications_text">Choose how new bills are announced</string>
+
     <string name="leave_title">Leave project?</string>
     <string name="leave_text">The project is removed from this device only. It stays on the server, and you can join again with the share link.</string>
 

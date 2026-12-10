@@ -9,7 +9,7 @@ import de.flkaiser.cloudsplit.nextcloud.AvatarLoader
 import de.flkaiser.cloudsplit.nextcloud.NextcloudAccounts
 import de.flkaiser.cloudsplit.nextcloud.SsoAccountTransport
 import de.flkaiser.cloudsplit.sync.BillNotifications
-import de.flkaiser.cloudsplit.sync.SyncWorker
+import de.flkaiser.cloudsplit.sync.SyncSettings
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -21,7 +21,7 @@ class CloudsplitApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         BillNotifications.createChannel(this)
-        SyncWorker.schedule(this)
+        container.syncSettings.applySchedule()
     }
 }
 
@@ -41,6 +41,8 @@ class AppContainer(application: Application) {
     val nextcloudAccounts = NextcloudAccounts(application)
 
     val avatarLoader = AvatarLoader(application, httpClient, accountTransport)
+
+    val syncSettings = SyncSettings(application)
 
     /** For work that must outlive a screen, like uploading a bill after its editor closed. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

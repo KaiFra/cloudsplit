@@ -46,11 +46,14 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object {
         private const val WORK_NAME = "sync"
 
-        /** The shortest interval Android allows for periodic work. */
-        private const val INTERVAL_MINUTES = 15L
-
-        fun schedule(context: Context) {
-            val request = PeriodicWorkRequestBuilder<SyncWorker>(INTERVAL_MINUTES, TimeUnit.MINUTES)
+        /** Syncs every [intervalMinutes], or cancels the sync for [SyncSettings.OFF]. Use [SyncSettings]. */
+        fun schedule(context: Context, intervalMinutes: Int) {
+            val workManager = WorkManager.getInstance(context)
+            if (intervalMinutes == SyncSettings.OFF) {
+                workManager.cancelUniqueWork(WORK_NAME)
+                return
+            }
+            val request = PeriodicWorkRequestBuilder<SyncWorker>(intervalMinutes.toLong(), TimeUnit.MINUTES)
                 .setConstraints(
                     Constraints.Builder()
                         .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -58,9 +61,8 @@ class SyncWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         .build(),
                 )
                 .build()
-            // UPDATE keeps the schedule of an already enqueued sync but applies changed settings.
-            WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
+            // UPDATE keeps the schedule of an already enqueued sync but applies a changed interval.
+            workManager.enqueueUniquePeriodicWork(WORK_NAME, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
     }
 }
