@@ -14,6 +14,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,11 +49,16 @@ import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 
 @Composable
-fun ProjectsScreen(onJoinProject: () -> Unit, onOpenProject: (Long) -> Unit, onAbout: () -> Unit) {
+fun ProjectsScreen(
+    onJoinProject: () -> Unit,
+    onOpenProject: (Long) -> Unit,
+    onSettings: () -> Unit,
+    onAbout: () -> Unit,
+) {
     val container = appContainer()
     val viewModel = viewModel { ProjectsViewModel(container.repository) }
     val projects by viewModel.projects.collectAsStateWithLifecycle()
-    ProjectsContent(projects, onJoinProject, onOpenProject, onAbout)
+    ProjectsContent(projects, onJoinProject, onOpenProject, onSettings, onAbout)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,6 +67,7 @@ private fun ProjectsContent(
     projects: List<ProjectSummary>?,
     onJoinProject: () -> Unit,
     onOpenProject: (Long) -> Unit,
+    onSettings: () -> Unit,
     onAbout: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -70,6 +77,9 @@ private fun ProjectsContent(
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.projects_title)) },
                 actions = {
+                    IconButton(onClick = onSettings) {
+                        Icon(Icons.Outlined.Settings, stringResource(R.string.action_settings))
+                    }
                     IconButton(onClick = onAbout) {
                         Icon(Icons.Outlined.Info, stringResource(R.string.action_about))
                     }
@@ -184,6 +194,7 @@ private fun ProjectsPreview() {
             ),
             onJoinProject = {},
             onOpenProject = {},
+            onSettings = {},
             onAbout = {},
         )
     }

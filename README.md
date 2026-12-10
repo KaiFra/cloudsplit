@@ -25,6 +25,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * profile pictures of members with a Nextcloud account
 * see all bills of a project and manage them, even offline: changes sync when you are back online
 * see who owes whom and get a settlement plan with as few transfers as possible
+* get notified about new bills, without Google services
 * project statistics per member and category
 * share projects as link or QR code
 * Material You: colors follow your wallpaper, with light and dark theme
@@ -35,8 +36,9 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Join projects with a share link, bills list and balances (read-only, synced from the server)
 - [x] Add, edit and delete bills offline and sync them back
 - [x] Settle up: fewest payments or all through one member, share the plan, record payments
-- [ ] Join via QR code, sync in the background
-- [ ] Notifications when others add or change bills
+- [x] Sync in the background and notify about new bills
+- [ ] Join via QR code
+- [ ] Notifications when others change or delete bills
 - [ ] Statistics, sharing projects
 - [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
 - [ ] Nextcloud account login without the Nextcloud app (Login Flow v2)

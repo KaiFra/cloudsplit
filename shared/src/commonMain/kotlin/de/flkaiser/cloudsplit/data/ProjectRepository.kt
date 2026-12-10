@@ -104,6 +104,11 @@ data class BillDraft(
     val comment: String,
 )
 
+/** A bill someone else added on the server, found by a background sync. */
+data class NewBill(val what: String, val amount: Double, val payerName: String)
+
+data class SyncResult(val projectName: String, val currencyName: String, val newBills: List<NewBill>)
+
 data class MemberOption(
     val id: Long,
     val name: String,
@@ -234,20 +239,62 @@ class ProjectRepository(
         }
     }
 
+    suspend fun projectIds(): List<Long> = withContext(ioDispatcher) {
+        db.projectQueries.selectIds().executeAsList()
+    }
+
     /** Pulls changes from the server, then pushes local changes. */
     suspend fun refresh(projectId: Long) = withContext(ioDispatcher) {
         syncMutex.withLock {
-            val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
-            val access = project.access()
-            val info = api.getProject(access)
-            val bills = api.getBills(access, project.bills_last_changed)
-            db.transaction {
-                applyProjectInfo(projectId, info)
-                applyBills(projectId, bills)
-                db.projectQueries.updateSynced(bills.timestamp, clock(), projectId)
-            }
+            val (access, _) = pull(projectId, full = true) ?: return@withLock
             push(projectId, access)
         }
+    }
+
+    /**
+     * Sync for the background worker: like [refresh], but the project info (members, categories) is
+     * only fetched when bills changed, so a sync with nothing new costs one small request. Upload
+     * errors are ignored, the bills stay pending until the next sync. Returns the bills that are new
+     * on this device, or null if the project is gone.
+     */
+    suspend fun syncInBackground(projectId: Long): SyncResult? = withContext(ioDispatcher) {
+        syncMutex.withLock {
+            val (access, result) = pull(projectId, full = false) ?: return@withLock null
+            try {
+                push(projectId, access)
+            } catch (e: CospendException) {
+                // The bills stay pending; a manual refresh shows the error.
+            }
+            result
+        }
+    }
+
+    /** With [full] false, the project info is skipped when no bill changed on the server. */
+    private suspend fun pull(projectId: Long, full: Boolean): Pair<ProjectAccess, SyncResult>? {
+        val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return null
+        val access = project.access()
+        val fullInfo = if (full) api.getProject(access) else null
+        val bills = api.getBills(access, project.bills_last_changed)
+        val info = fullInfo ?: if (billsChanged(projectId, bills)) api.getProject(access) else null
+        val newBills = db.transactionWithResult {
+            info?.let { applyProjectInfo(projectId, it) }
+            val added = applyBills(projectId, bills)
+            db.projectQueries.updateSynced(bills.timestamp, clock(), projectId)
+            added
+        }
+        val result = SyncResult(
+            projectName = info?.name ?: project.name,
+            currencyName = info?.currencyName ?: project.currency_name,
+            newBills = newBills,
+        )
+        return access to result
+    }
+
+    /** True if the server reports changed bills or a different set of bills than this device knows. */
+    private fun billsChanged(projectId: Long, response: BillsDto): Boolean {
+        if (response.bills.isNotEmpty()) return true
+        val local = db.billQueries.selectRemote(projectId).executeAsList().mapTo(HashSet()) { it.remote_id!! }
+        return response.allBillIds.toSet() != local
     }
 
     /** Cospend projects of the [account] on the server, with the ones already joined here marked. */
@@ -441,9 +488,12 @@ class ProjectRepository(
         }
     }
 
-    private fun applyBills(projectId: Long, response: BillsDto) {
-        val memberIds = db.memberQueries.selectRemoteIds(projectId).executeAsList()
-            .associate { it.remote_id!! to it.id }
+    /** Returns the bills that were new on this device. */
+    private fun applyBills(projectId: Long, response: BillsDto): List<NewBill> {
+        val members = db.memberQueries.selectByProject(projectId).executeAsList()
+        val memberIds = members.filter { it.remote_id != null }.associate { it.remote_id!! to it.id }
+        val memberNames = members.associate { it.id to it.name }
+        val newBills = mutableListOf<NewBill>()
         val localBills = db.billQueries.selectRemote(projectId).executeAsList().associateBy { it.remote_id!! }
 
         for (bill in response.bills) {
@@ -460,6 +510,7 @@ class ProjectRepository(
                     projectId, bill.id, payerId, bill.amount, bill.what, bill.comment.orEmpty(),
                     bill.timestamp, bill.categoryId, bill.paymentModeId, bill.repeat ?: "n",
                 )
+                newBills += NewBill(bill.what, bill.amount, memberNames[payerId].orEmpty())
                 db.billQueries.lastInsertRowId().executeAsOne()
             } else {
                 db.billQueries.updateFromRemote(
@@ -484,5 +535,6 @@ class ProjectRepository(
                 else -> db.billQueries.deleteById(local.id)
             }
         }
+        return newBills
     }
 }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Monochrome cloud from the app icon, for the status bar. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="56"
+    android:viewportHeight="56">
+    <group android:translateX="-26" android:translateY="-23">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M37,52 H71 A10,10 0 0 1 71,72 H37 A10,10 0 0 1 37,52 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M30,52 A11,11 0 1 1 52,52 A11,11 0 1 1 30,52 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M42,45 A15,15 0 1 1 72,45 A15,15 0 1 1 42,45 Z" />
+        <path android:fillColor="#FFFFFFFF" android:pathData="M61,53 A10,10 0 1 1 81,53 A10,10 0 1 1 61,53 Z" />
+    </group>
+</vector>

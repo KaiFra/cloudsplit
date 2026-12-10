@@ -21,6 +21,9 @@ CREATE TABLE project (
 selectById:
 SELECT * FROM project WHERE id = ?;
 
+selectIds:
+SELECT id FROM project;
+
 selectByRemote:
 SELECT * FROM project WHERE server_url = ? AND token = ?;
 
