@@ -118,6 +118,64 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun backgroundSyncReportsNewBills() = runTest {
+        val id = repository.join(link)
+        // Pizza changed, Taxi is new: only Taxi is reported.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10, 11, 12),
+            Fixtures.bill(10, 40.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
+            Fixtures.bill(12, 8.0, payer = 2, owers = listOf(2), what = "Taxi"),
+        )
+        val result = repository.syncInBackground(id)!!
+
+        assertEquals("Trip", result.projectName)
+        assertEquals(listOf(NewBill("Taxi", 8.0, "Bob")), result.newBills)
+        assertEquals(listOf("Taxi", "Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun backgroundSyncWithoutChangesNeedsOneRequest() = runTest {
+        val id = repository.join(link)
+        requestedUrls.clear()
+        billsResponse = Fixtures.bills(1700000200, listOf(10, 11))
+
+        val result = repository.syncInBackground(id)!!
+
+        assertTrue(result.newBills.isEmpty())
+        assertEquals(1, requestedUrls.size, requestedUrls.toString())
+        assertTrue(requestedUrls.single().endsWith("/bills?lastChanged=1700000100"))
+    }
+
+    @Test
+    fun backgroundSyncFetchesProjectWhenBillWasDeleted() = runTest {
+        val id = repository.join(link)
+        requestedUrls.clear()
+        billsResponse = Fixtures.bills(1700000200, listOf(10))
+
+        repository.syncInBackground(id)
+
+        assertEquals(2, requestedUrls.size, requestedUrls.toString())
+        assertEquals(listOf("Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun backgroundSyncIgnoresUploadErrors() = runTest {
+        val id = repository.join(link)
+        val members = members(id)
+        repository.saveBill(
+            id, null,
+            BillDraft("Beer", 5.0, members.getValue("Alice"), setOf(members.getValue("Bob")), 1700000300, null, ""),
+        )
+        rejectWrites = true
+        billsResponse = Fixtures.bills(1700000200, listOf(10, 11))
+
+        val result = repository.syncInBackground(id)
+
+        assertTrue(result!!.newBills.isEmpty())
+        assertTrue(repository.observeBills(id).first().single { it.what == "Beer" }.pending)
+    }
+
+    @Test
     fun billsDeletedOnServerAreRemoved() = runTest {
         val id = repository.join(link)
         billsResponse = Fixtures.bills(1700000200, listOf(10), Fixtures.bill(11, 60.0, 2, listOf(1, 2, 3), deleted = 1))

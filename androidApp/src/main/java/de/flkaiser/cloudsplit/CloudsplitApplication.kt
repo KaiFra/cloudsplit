@@ -8,6 +8,8 @@ import de.flkaiser.cloudsplit.db.createAndroidDatabase
 import de.flkaiser.cloudsplit.nextcloud.AvatarLoader
 import de.flkaiser.cloudsplit.nextcloud.NextcloudAccounts
 import de.flkaiser.cloudsplit.nextcloud.SsoAccountTransport
+import de.flkaiser.cloudsplit.sync.BillNotifications
+import de.flkaiser.cloudsplit.sync.SyncWorker
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +17,12 @@ import kotlinx.coroutines.SupervisorJob
 
 class CloudsplitApplication : Application() {
     val container by lazy { AppContainer(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        BillNotifications.createChannel(this)
+        SyncWorker.schedule(this)
+    }
 }
 
 /** Manual dependency wiring; small enough that a DI framework isn't worth it yet. */

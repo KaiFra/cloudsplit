@@ -1,8 +1,18 @@
 package de.flkaiser.cloudsplit.ui
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -39,7 +49,12 @@ data class EditBillRoute(val projectId: Long, val billId: Long? = null)
 data class AccountProjectsRoute(val accountName: String)
 
 @Composable
-fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () -> Unit) {
+fun CloudsplitApp(
+    incomingLink: StateFlow<String?>,
+    onIncomingLinkHandled: () -> Unit,
+    incomingProjectId: StateFlow<Long?>,
+    onIncomingProjectHandled: () -> Unit,
+) {
     val navController = rememberNavController()
     val link by incomingLink.collectAsStateWithLifecycle()
     LaunchedEffect(link) {
@@ -48,6 +63,15 @@ fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () ->
             onIncomingLinkHandled()
         }
     }
+    val openProjectId by incomingProjectId.collectAsStateWithLifecycle()
+    LaunchedEffect(openProjectId) {
+        openProjectId?.let {
+            navController.navigate(ProjectRoute(it)) { popUpTo<ProjectsRoute>() }
+            onIncomingProjectHandled()
+        }
+    }
+    // Asked once per app start when a project is opened, so only people with projects are asked.
+    var notificationPermissionAsked by rememberSaveable { mutableStateOf(false) }
     NavHost(navController = navController, startDestination = ProjectsRoute) {
         composable<ProjectsRoute> {
             ProjectsScreen(
@@ -73,6 +97,9 @@ fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () ->
         }
         composable<ProjectRoute> { entry ->
             val projectId = entry.toRoute<ProjectRoute>().projectId
+            if (!notificationPermissionAsked) {
+                RequestNotificationPermission(onAsked = { notificationPermissionAsked = true })
+            }
             ProjectScreen(
                 projectId = projectId,
                 onBack = { navController.popBackStack() },
@@ -97,5 +124,18 @@ fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () ->
                 },
             )
         }
+    }
+}
+
+/** Notifications about new bills need the permission since Android 13. */
+@Composable
+private fun RequestNotificationPermission(onAsked: () -> Unit) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+    val context = LocalContext.current
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onAsked() }
+    LaunchedEffect(Unit) {
+        val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) onAsked() else launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }

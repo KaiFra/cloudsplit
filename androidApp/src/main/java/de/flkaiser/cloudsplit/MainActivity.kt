@@ -13,6 +13,9 @@ class MainActivity : ComponentActivity() {
     /** Project link the app was opened with, cleared once the join screen took it. */
     private val incomingLink = MutableStateFlow<String?>(null)
 
+    /** Project to open, e.g. from a notification; cleared once shown. */
+    private val incomingProjectId = MutableStateFlow<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -20,7 +23,12 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
         setContent {
             CloudsplitTheme {
-                CloudsplitApp(incomingLink = incomingLink, onIncomingLinkHandled = { incomingLink.value = null })
+                CloudsplitApp(
+                    incomingLink = incomingLink,
+                    onIncomingLinkHandled = { incomingLink.value = null },
+                    incomingProjectId = incomingProjectId,
+                    onIncomingProjectHandled = { incomingProjectId.value = null },
+                )
             }
         }
     }
@@ -32,5 +40,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent) {
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { incomingLink.value = it }
+        if (intent.hasExtra(EXTRA_PROJECT_ID)) incomingProjectId.value = intent.getLongExtra(EXTRA_PROJECT_ID, 0)
+    }
+
+    companion object {
+        const val EXTRA_PROJECT_ID = "de.flkaiser.cloudsplit.PROJECT_ID"
     }
 }

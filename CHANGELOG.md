@@ -8,6 +8,11 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Notifications about bills others added: projects sync in the background, without Google services. A project without changes costs a single small request
+- Bills saved offline are uploaded in the background as soon as there is a connection
+
 ## [0.2.0] - 2026-12-10
 
 ### Added

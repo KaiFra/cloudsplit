@@ -143,6 +143,15 @@
     <string name="about_credits">Based on MoneyBuster</string>
     <string name="about_credits_text">by Julien Veyssier and contributors</string>
 
+    <string name="notification_channel_new_bills">New bills</string>
+    <string name="notification_channel_new_bills_description">Bills that others added to your projects</string>
+    <string name="notification_bill_line">%1$s paid %2$s for %3$s</string>
+    <plurals name="notification_new_bills_title">
+        <item quantity="one">%1$d new bill in %2$s</item>
+        <item quantity="other">%1$d new bills in %2$s</item>
+    </plurals>
+    <string name="notification_more">+%d more</string>
+
     <string name="leave_title">Leave project?</string>
     <string name="leave_text">The project is removed from this device only. It stays on the server, and you can join again with the share link.</string>
 
