@@ -36,6 +36,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Add, edit and delete bills offline and sync them back
 - [x] Settle up: fewest payments or all through one member, share the plan, record payments
 - [ ] Join via QR code, sync in the background
+- [ ] Notifications when others add or change bills
 - [ ] Statistics, sharing projects
 - [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
 - [ ] Nextcloud account login without the Nextcloud app (Login Flow v2)
