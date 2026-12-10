@@ -73,6 +73,12 @@ FROM bill b
 JOIN bill_ower o ON o.bill_id = b.id
 WHERE b.project_id = ? AND b.sync_state != 3;
 
+statsForProject:
+SELECT b.id, b.payer_id, b.amount, b.category_id, b.timestamp, o.member_id
+FROM bill b
+JOIN bill_ower o ON o.bill_id = b.id
+WHERE b.project_id = ? AND b.sync_state != 3;
+
 sharesForAllProjects:
 SELECT b.id, b.project_id, b.payer_id, b.amount, o.member_id
 FROM bill b

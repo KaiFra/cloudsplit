@@ -176,6 +176,31 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun statisticsLeaveOutReimbursements() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        repository.recordSettlement(id, listOf(Transfer(m.getValue("Carol"), m.getValue("Bob"), 3000)), "Settlement")
+
+        val stats = repository.observeStatistics(id) { 202311 }.first()
+
+        assertEquals(9000, stats.totalCents)
+        assertEquals(2, stats.billCount)
+        // Pizza 30 for Alice and Bob, Hotel 60 for everyone with Carol's weight 2: equal shares.
+        assertEquals(
+            listOf(Triple("Bob", 6000L, 3000L), Triple("Alice", 3000L, 3000L), Triple("Carol", 0L, 3000L)),
+            stats.members.map { Triple(it.name, it.paidCents, it.spentCents) },
+        )
+        assertEquals(listOf(CategoryStatistics("Food", "🍕", "#ff0000", 9000)), stats.categories)
+        assertEquals(9000, stats.months.single().totalCents)
+    }
+
+    @Test
+    fun shareLinkIsTheJoinedLink() = runTest {
+        val id = repository.join(link)
+        assertEquals(link, repository.observeProject(id).first()!!.shareLink)
+    }
+
+    @Test
     fun billsDeletedOnServerAreRemoved() = runTest {
         val id = repository.join(link)
         billsResponse = Fixtures.bills(1700000200, listOf(10), Fixtures.bill(11, 60.0, 2, listOf(1, 2, 3), deleted = 1))

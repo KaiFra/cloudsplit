@@ -26,7 +26,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * see all bills of a project and manage them, even offline: changes sync when you are back online
 * see who owes whom and get a settlement plan with as few transfers as possible
 * get notified about new bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
-* project statistics per member and category
+* project statistics per member, category and month
 * share projects as link or QR code
 * Material You: colors follow your wallpaper, with light and dark theme
 
@@ -40,7 +40,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Sync in the background and notify about new bills
 - [ ] Join via QR code
 - [ ] Notifications when others change or delete bills
-- [ ] Statistics, sharing projects
+- [x] Statistics, sharing projects
 - [ ] Nextcloud account login without the Nextcloud app (Login Flow v2)
 - [ ] Polish, translations, F-Droid metadata
 

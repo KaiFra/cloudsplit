@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -81,6 +82,7 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
     val project by viewModel.project.collectAsStateWithLifecycle()
     val bills by viewModel.bills.collectAsStateWithLifecycle()
     val balances by viewModel.balances.collectAsStateWithLifecycle()
+    val statistics by viewModel.statistics.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -88,6 +90,7 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
     var menuOpen by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var settling by rememberSaveable { mutableStateOf(false) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
     LaunchedEffect(sync.left) { if (sync.left) onBack() }
@@ -133,6 +136,13 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
                                     leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
                                     onClick = { menuOpen = false; viewModel.refresh() },
                                 )
+                                if (project?.shareLink != null) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.action_share_project)) },
+                                        leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                        onClick = { menuOpen = false; sharing = true },
+                                    )
+                                }
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.action_leave_project)) },
                                     leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
@@ -151,6 +161,11 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
                             text = { Text(stringResource(R.string.tab_balances)) },
+                        )
+                        Tab(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            text = { Text(stringResource(R.string.tab_statistics)) },
                         )
                     }
                 }
@@ -180,7 +195,8 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
             ) {
                 when (selectedTab) {
                     0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
-                    else -> BalancesTab(balances, currency)
+                    1 -> BalancesTab(balances, currency)
+                    else -> StatisticsTab(statistics, currency)
                 }
             }
         }
@@ -196,6 +212,11 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
                 onRecord = { viewModel.recordSettlement(it, settlementWhat) },
                 onDismiss = { settling = false },
             )
+        }
+
+        val shareLink = project?.shareLink
+        if (sharing && shareLink != null) {
+            ShareProjectSheet(project?.name.orEmpty(), shareLink, onDismiss = { sharing = false })
         }
 
         if (confirmLeave) {
@@ -324,7 +345,7 @@ private fun BalanceRow(member: MemberBalance, currency: String) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -335,7 +356,7 @@ private fun SectionTitle(text: String) {
 
 /** Scrollable so pull-to-refresh also works on empty screens. */
 @Composable
-private fun EmptyState(icon: ImageVector, text: String) {
+internal fun EmptyState(icon: ImageVector, text: String) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(
             Modifier.fillMaxWidth().padding(top = 96.dp, start = 32.dp, end = 32.dp),
