@@ -105,7 +105,7 @@ fun SettleSheet(
                         selected = centerId == member.memberId,
                         onClick = { centerId = member.memberId },
                         label = { Text(stringResource(R.string.settle_mode_via, member.name)) },
-                        leadingIcon = { Avatar(member.name, member.color, size = 24.dp) },
+                        leadingIcon = { Avatar(member.name, member.color, userId = member.userId, size = 24.dp) },
                     )
                 }
             }
@@ -132,7 +132,7 @@ fun SettleSheet(
                     val from = membersById[transfer.fromMemberId]
                     val to = membersById[transfer.toMemberId]
                     ListItem(
-                        leadingContent = { Avatar(from?.name.orEmpty(), from?.color) },
+                        leadingContent = { Avatar(from?.name.orEmpty(), from?.color, userId = from?.userId) },
                         headlineContent = {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(from?.name.orEmpty())

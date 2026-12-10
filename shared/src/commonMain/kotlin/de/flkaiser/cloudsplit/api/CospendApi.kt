@@ -1,17 +1,18 @@
 package de.flkaiser.cloudsplit.api
 
+import de.flkaiser.cloudsplit.link.AccountProject
+import de.flkaiser.cloudsplit.link.NextcloudAccount
+import de.flkaiser.cloudsplit.link.ProjectAccess
 import de.flkaiser.cloudsplit.link.ProjectLink
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.UserAgent
-import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
-import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -19,8 +20,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.URLBuilder
 import io.ktor.http.appendPathSegments
 import io.ktor.http.content.TextContent
+import io.ktor.http.encodeURLPathPart
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -41,7 +44,36 @@ class CospendException(val kind: Kind, message: String? = null, cause: Throwable
         Network,
         /** The server answered with something that isn't Cospend JSON, e.g. a login page. */
         InvalidResponse,
+        /** The Nextcloud app or its account is gone, or Cloudsplit's access to it was revoked. */
+        AccountUnavailable,
     }
+}
+
+/** A response as received, before Cospend's status codes are interpreted. */
+class RawResponse(val status: Int, val body: ByteArray, headers: Map<String, String> = emptyMap()) {
+    private val headers = headers.mapKeys { it.key.lowercase() }
+
+    fun header(name: String): String? = headers[name.lowercase()]
+}
+
+/**
+ * Sends requests with a [NextcloudAccount], through the Nextcloud app's network stack on Android.
+ * Answers every HTTP status as a [RawResponse] and throws [CospendException] only when the request
+ * couldn't be made ([CospendException.Kind.Network], [CospendException.Kind.AccountUnavailable]).
+ */
+interface AccountTransport {
+    /**
+     * @param path absolute path on the server, already URL-encoded, e.g. `/ocs/v2.php/apps/cospend/api/v1/projects`.
+     * @param jsonBody request body sent as `application/json`, or null for none.
+     */
+    suspend fun execute(
+        account: NextcloudAccount,
+        method: HttpMethod,
+        path: String,
+        query: List<Pair<String, String>> = emptyList(),
+        headers: Map<String, String> = emptyMap(),
+        jsonBody: String? = null,
+    ): RawResponse
 }
 
 fun createCospendHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(engine) {
@@ -53,84 +85,126 @@ fun createCospendHttpClient(engine: HttpClientEngine): HttpClient = HttpClient(e
     install(UserAgent) { agent = "Cloudsplit" }
 }
 
-/** Cospend's public (share link) OCS API, `/ocs/v2.php/apps/cospend/api/v1/public/projects/{token}/{password}`. */
-class CospendApi(private val client: HttpClient) {
+/**
+ * Cospend's OCS API: the public one for share links
+ * (`/ocs/v2.php/apps/cospend/api/v1/public/projects/{token}/{password}`) and the one for logged-in users
+ * (`/ocs/v2.php/apps/cospend/api/v1/projects/{projectId}`), which answer with the same data.
+ *
+ * @param accountTransport sends requests for [AccountProject]s; without it they fail as
+ *   [CospendException.Kind.AccountUnavailable].
+ */
+class CospendApi(private val client: HttpClient, private val accountTransport: AccountTransport? = null) {
 
-    suspend fun getProject(link: ProjectLink): ProjectInfoDto =
-        get(link, emptyList(), ProjectInfoDto.serializer())
+    suspend fun getProject(access: ProjectAccess): ProjectInfoDto =
+        send(HttpMethod.Get, access, emptyList(), ProjectInfoDto.serializer())
 
     /** Bills changed since [lastChanged] (server timestamp of the previous sync), or all bills if null. */
-    suspend fun getBills(link: ProjectLink, lastChanged: Long? = null): BillsDto =
-        get(link, listOf("bills"), BillsDto.serializer()) {
-            if (lastChanged != null) parameter("lastChanged", lastChanged)
-        }
+    suspend fun getBills(access: ProjectAccess, lastChanged: Long? = null): BillsDto =
+        send(
+            HttpMethod.Get, access, listOf("bills"), BillsDto.serializer(),
+            query = listOfNotNull(lastChanged?.let { "lastChanged" to it.toString() }),
+        )
 
     /** Creates a bill and returns its server id. Needs participant access. */
-    suspend fun createBill(link: ProjectLink, bill: BillPayload): Long =
-        send(HttpMethod.Post, link, listOf("bills"), Long.serializer()) { setJsonBody(bill) }
+    suspend fun createBill(access: ProjectAccess, bill: BillPayload): Long =
+        send(HttpMethod.Post, access, listOf("bills"), Long.serializer(), body = bill.toJson())
 
-    suspend fun editBill(link: ProjectLink, billId: Long, bill: BillPayload) {
-        send(HttpMethod.Put, link, listOf("bills", billId.toString()), JsonElement.serializer()) { setJsonBody(bill) }
+    suspend fun editBill(access: ProjectAccess, billId: Long, bill: BillPayload) {
+        send(HttpMethod.Put, access, listOf("bills", billId.toString()), JsonElement.serializer(), body = bill.toJson())
     }
 
     /** Moves the bill to the project's trash bin, where it can be restored in Cospend's web UI. */
-    suspend fun deleteBill(link: ProjectLink, billId: Long) {
-        send(HttpMethod.Delete, link, listOf("bills", billId.toString()), JsonElement.serializer())
+    suspend fun deleteBill(access: ProjectAccess, billId: Long) {
+        send(HttpMethod.Delete, access, listOf("bills", billId.toString()), JsonElement.serializer())
     }
 
-    private fun HttpRequestBuilder.setJsonBody(bill: BillPayload) =
-        setBody(TextContent(json.encodeToString(BillPayload.serializer(), bill), ContentType.Application.Json))
+    /** All projects the account owns or that are shared with it. */
+    suspend fun listProjects(account: NextcloudAccount): List<ProjectInfoDto> {
+        val response = accountRequest(account, HttpMethod.Get, OCS_API + "projects", emptyList(), null)
+        return parse(response, ListSerializer(ProjectInfoDto.serializer()))
+    }
 
-    private suspend fun <T> get(
-        link: ProjectLink,
-        path: List<String>,
-        serializer: KSerializer<T>,
-        block: HttpRequestBuilder.() -> Unit = {},
-    ): T = send(HttpMethod.Get, link, path, serializer, block)
+    private fun BillPayload.toJson(): String = json.encodeToString(BillPayload.serializer(), this)
 
     private suspend fun <T> send(
         method: HttpMethod,
-        link: ProjectLink,
+        access: ProjectAccess,
         path: List<String>,
         serializer: KSerializer<T>,
-        block: HttpRequestBuilder.() -> Unit = {},
+        query: List<Pair<String, String>> = emptyList(),
+        body: String? = null,
     ): T {
+        val response = when (access) {
+            is ProjectLink -> publicRequest(access, method, path, query, body)
+            is AccountProject ->
+                accountRequest(access.account, method, OCS_API + listOf("projects", access.projectId) + path, query, body)
+        }
+        return parse(response, serializer)
+    }
+
+    private suspend fun publicRequest(
+        link: ProjectLink,
+        method: HttpMethod,
+        path: List<String>,
+        query: List<Pair<String, String>>,
+        body: String?,
+    ): RawResponse {
         val url = URLBuilder(link.serverUrl).apply {
             appendPathSegments(
-                listOf("ocs", "v2.php", "apps", "cospend", "api", "v1", "public", "projects", link.projectId,
+                OCS_API + listOf("public", "projects", link.projectId,
                     // The URL needs a password segment even if the share has none; Cospend ignores it then.
                     link.password.ifEmpty { NO_PASSWORD }) + path,
                 encodeSlash = true,
             )
+            query.forEach { (name, value) -> parameters.append(name, value) }
         }.build()
 
-        val response: HttpResponse = try {
-            client.request(url) {
+        return try {
+            val response: HttpResponse = client.request(url) {
                 this.method = method
-                header("OCS-APIRequest", "true")
-                header(HttpHeaders.Accept, "application/json")
-                block()
+                OCS_HEADERS.forEach { (name, value) -> header(name, value) }
+                if (body != null) setBody(TextContent(body, ContentType.Application.Json))
             }
+            RawResponse(
+                response.status.value,
+                response.readRawBytes(),
+                response.headers.entries().associate { it.key to it.value.joinToString(",") },
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             throw CospendException(CospendException.Kind.Network, e.message, e)
         }
+    }
 
-        val body = response.bodyAsText()
-        when {
-            response.status == HttpStatusCode.OK -> Unit
-            response.status == HttpStatusCode.Unauthorized || response.status == HttpStatusCode.Forbidden ->
+    private suspend fun accountRequest(
+        account: NextcloudAccount,
+        method: HttpMethod,
+        path: List<String>,
+        query: List<Pair<String, String>>,
+        body: String?,
+    ): RawResponse {
+        val transport = accountTransport
+            ?: throw CospendException(CospendException.Kind.AccountUnavailable, "No Nextcloud account support")
+        val encodedPath = path.joinToString("/", prefix = "/") { it.encodeURLPathPart() }
+        return transport.execute(account, method, encodedPath, query, OCS_HEADERS, body)
+    }
+
+    private fun <T> parse(response: RawResponse, serializer: KSerializer<T>): T {
+        val body = response.body.decodeToString()
+        when (response.status) {
+            HttpStatusCode.OK.value -> Unit
+            HttpStatusCode.Unauthorized.value, HttpStatusCode.Forbidden.value ->
                 throw CospendException(CospendException.Kind.Unauthorized, errorMessage(body))
-            response.status == HttpStatusCode.NotFound ->
+            HttpStatusCode.NotFound.value ->
                 throw CospendException(CospendException.Kind.NotFound, errorMessage(body))
-            response.status == HttpStatusCode.TooManyRequests ->
+            HttpStatusCode.TooManyRequests.value ->
                 throw CospendException(CospendException.Kind.RateLimited, errorMessage(body))
-            response.status == HttpStatusCode.BadRequest ->
+            HttpStatusCode.BadRequest.value ->
                 throw CospendException(CospendException.Kind.Rejected, errorMessage(body))
             else -> throw CospendException(
                 CospendException.Kind.Server,
-                "HTTP ${response.status.value}" + (errorMessage(body)?.let { ": $it" } ?: ""),
+                "HTTP ${response.status}" + (errorMessage(body)?.let { ": $it" } ?: ""),
             )
         }
 
@@ -151,6 +225,8 @@ class CospendApi(private val client: HttpClient) {
 
     companion object {
         private const val NO_PASSWORD = "no-pass"
+        private val OCS_API = listOf("ocs", "v2.php", "apps", "cospend", "api", "v1")
+        private val OCS_HEADERS = mapOf("OCS-APIRequest" to "true", HttpHeaders.Accept to "application/json")
 
         internal val json = Json {
             ignoreUnknownKeys = true

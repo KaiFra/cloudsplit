@@ -43,13 +43,18 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    // Required by the Nextcloud single sign-on library (java.time etc. below Android 8 APIs).
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
@@ -60,6 +65,8 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.ktor.client.okhttp)
+    implementation(libs.nextcloud.sso)
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

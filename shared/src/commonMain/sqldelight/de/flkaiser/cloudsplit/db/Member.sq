@@ -9,6 +9,8 @@ CREATE TABLE member (
     color TEXT,
     -- 0 synced, 1 added, 2 edited, 3 deleted locally
     sync_state INTEGER NOT NULL DEFAULT 0,
+    -- Nextcloud user the member is linked to, for the profile picture. Added in schema version 2.
+    user_id TEXT,
     UNIQUE (project_id, remote_id)
 );
 
@@ -19,11 +21,11 @@ selectRemoteIds:
 SELECT id, remote_id FROM member WHERE project_id = ? AND remote_id IS NOT NULL;
 
 insert:
-INSERT INTO member (project_id, remote_id, name, weight, activated, color)
-VALUES (?, ?, ?, ?, ?, ?);
+INSERT INTO member (project_id, remote_id, name, weight, activated, color, user_id)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 updateFromRemote:
-UPDATE member SET name = ?, weight = ?, activated = ?, color = ? WHERE id = ? AND sync_state = 0;
+UPDATE member SET name = ?, weight = ?, activated = ?, color = ?, user_id = ? WHERE id = ? AND sync_state = 0;
 
 selectAll:
 SELECT * FROM member;

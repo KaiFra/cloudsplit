@@ -1,6 +1,7 @@
 package de.flkaiser.cloudsplit.ui.join
 
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.outlined.AccountCircle
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
@@ -25,9 +28,11 @@ import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -65,7 +70,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.link.NextcloudAccount
 import de.flkaiser.cloudsplit.link.ProjectLink
+import de.flkaiser.cloudsplit.nextcloud.AccountPickResult
+import de.flkaiser.cloudsplit.nextcloud.PickNextcloudAccount
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
@@ -74,11 +82,25 @@ import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
 @Composable
-fun JoinProjectScreen(initialLink: String?, onBack: () -> Unit, onJoined: (projectId: Long) -> Unit) {
+fun JoinProjectScreen(
+    initialLink: String?,
+    onBack: () -> Unit,
+    onJoined: (projectId: Long) -> Unit,
+    onAccountChosen: (accountName: String) -> Unit,
+) {
     val container = appContainer()
     val viewModel = viewModel { JoinProjectViewModel(container.repository, initialLink) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val recentAccounts by viewModel.recentAccounts.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val pickAccount = rememberLauncherForActivityResult(PickNextcloudAccount()) { result ->
+        when (result) {
+            is AccountPickResult.Picked -> onAccountChosen(result.accountName)
+            is AccountPickResult.Failed -> scope.launch { snackbarHostState.showSnackbar(result.message, withDismissAction = true) }
+            AccountPickResult.Cancelled -> Unit
+        }
+    }
     val context = LocalContext.current
     val alreadyJoinedMessage = stringResource(R.string.join_already_joined)
 
@@ -99,8 +121,11 @@ fun JoinProjectScreen(initialLink: String?, onBack: () -> Unit, onJoined: (proje
 
     JoinProjectContent(
         state = state,
+        recentAccounts = recentAccounts,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
+        onChooseAccount = { pickAccount.launch(Unit) },
+        onRecentAccount = { onAccountChosen(it.name) },
         onModeChange = viewModel::setMode,
         onLinkTextChange = viewModel::setLinkText,
         onLinkPasswordChange = viewModel::setLinkPassword,
@@ -115,8 +140,11 @@ fun JoinProjectScreen(initialLink: String?, onBack: () -> Unit, onJoined: (proje
 @Composable
 private fun JoinProjectContent(
     state: JoinUiState,
+    recentAccounts: List<NextcloudAccount>,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    onChooseAccount: () -> Unit,
+    onRecentAccount: (NextcloudAccount) -> Unit,
     onModeChange: (JoinMode) -> Unit,
     onLinkTextChange: (String) -> Unit,
     onLinkPasswordChange: (String) -> Unit,
@@ -164,6 +192,14 @@ private fun JoinProjectContent(
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            AccountCard(recentAccounts, onChooseAccount, onRecentAccount)
+            Text(
+                stringResource(R.string.join_or_link),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 JoinMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(
@@ -196,6 +232,38 @@ private fun JoinProjectContent(
 
             AnimatedVisibility(visible = state.result != null) {
                 state.result?.let { ProjectSummary(it) }
+            }
+        }
+    }
+}
+
+/** Joining with an account of the Nextcloud app lists all its projects, no share link needed. */
+@Composable
+private fun AccountCard(
+    recentAccounts: List<NextcloudAccount>,
+    onChooseAccount: () -> Unit,
+    onRecentAccount: (NextcloudAccount) -> Unit,
+) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.join_account_title), style = MaterialTheme.typography.titleMedium)
+            }
+            Text(
+                stringResource(R.string.join_account_text),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            recentAccounts.forEach { account ->
+                AssistChip(
+                    onClick = { onRecentAccount(account) },
+                    label = { Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    leadingIcon = { Icon(Icons.Outlined.Cloud, contentDescription = null, Modifier.size(18.dp)) },
+                )
+            }
+            FilledTonalButton(onClick = onChooseAccount) {
+                Text(stringResource(if (recentAccounts.isEmpty()) R.string.action_choose_account else R.string.action_other_account))
             }
         }
     }
@@ -378,8 +446,9 @@ private fun JoinProjectPreview() {
     CloudsplitTheme(dynamicColor = false) {
         JoinProjectContent(
             state = JoinUiState(linkText = "https://cloud.example.com/index.php/apps/cospend/s/abc123"),
+            recentAccounts = listOf(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com")),
             snackbarHostState = remember { SnackbarHostState() },
-            onBack = {}, onModeChange = {}, onLinkTextChange = {}, onLinkPasswordChange = {},
+            onBack = {}, onChooseAccount = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onLinkPasswordChange = {},
             onServerChange = {}, onProjectIdChange = {}, onPasswordChange = {}, onJoin = {},
         )
     }

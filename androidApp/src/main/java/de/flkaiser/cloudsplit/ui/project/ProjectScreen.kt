@@ -44,6 +44,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -66,6 +67,8 @@ import de.flkaiser.cloudsplit.data.BillItem
 import de.flkaiser.cloudsplit.data.MemberBalance
 import de.flkaiser.cloudsplit.data.ProjectBalances
 import de.flkaiser.cloudsplit.ui.common.Avatar
+import de.flkaiser.cloudsplit.ui.common.LocalAvatarSource
+import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
@@ -98,117 +101,119 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
         }
     }
 
-    Scaffold(
-        topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            project?.lastSyncedAt?.let {
-                                Text(
-                                    stringResource(R.string.project_synced, Format.relativeTime(it)),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    CompositionLocalProvider(LocalAvatarSource provides project?.let { AvatarSource(it.serverUrl, it.accountName) }) {
+        Scaffold(
+            topBar = {
+                Column {
+                    TopAppBar(
+                        title = {
+                            Column {
+                                Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                project?.lastSyncedAt?.let {
+                                    Text(
+                                        stringResource(R.string.project_synced, Format.relativeTime(it)),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                            }
+                        },
+                        actions = {
+                            IconButton(onClick = { menuOpen = true }) {
+                                Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
+                            }
+                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_refresh)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                                    onClick = { menuOpen = false; viewModel.refresh() },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_leave_project)) },
+                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                                    onClick = { menuOpen = false; confirmLeave = true },
                                 )
                             }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { menuOpen = true }) {
-                            Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
-                        }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_refresh)) },
-                                leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
-                                onClick = { menuOpen = false; viewModel.refresh() },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.action_leave_project)) },
-                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
-                                onClick = { menuOpen = false; confirmLeave = true },
-                            )
-                        }
-                    },
-                )
-                PrimaryTabRow(selectedTabIndex = selectedTab) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        text = { Text(stringResource(R.string.tab_bills)) },
+                        },
                     )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        text = { Text(stringResource(R.string.tab_balances)) },
+                    PrimaryTabRow(selectedTabIndex = selectedTab) {
+                        Tab(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            text = { Text(stringResource(R.string.tab_bills)) },
+                        )
+                        Tab(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            text = { Text(stringResource(R.string.tab_balances)) },
+                        )
+                    }
+                }
+            },
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                if (selectedTab == 0 && project?.canEdit == true) {
+                    ExtendedFloatingActionButton(
+                        onClick = onAddBill,
+                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_add_bill)) },
                     )
                 }
-            }
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        floatingActionButton = {
-            if (selectedTab == 0 && project?.canEdit == true) {
-                ExtendedFloatingActionButton(
-                    onClick = onAddBill,
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.action_add_bill)) },
-                )
-            }
-            if (selectedTab == 1 && balances?.members?.isNotEmpty() == true) {
-                ExtendedFloatingActionButton(
-                    onClick = { settling = true },
-                    icon = { Icon(Icons.Outlined.Handshake, contentDescription = null) },
-                    text = { Text(stringResource(R.string.action_settle)) },
-                )
-            }
-        },
-    ) { padding ->
-        PullToRefreshBox(
-            isRefreshing = sync.refreshing,
-            onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            when (selectedTab) {
-                0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
-                else -> BalancesTab(balances, currency)
+                if (selectedTab == 1 && balances?.members?.isNotEmpty() == true) {
+                    ExtendedFloatingActionButton(
+                        onClick = { settling = true },
+                        icon = { Icon(Icons.Outlined.Handshake, contentDescription = null) },
+                        text = { Text(stringResource(R.string.action_settle)) },
+                    )
+                }
+            },
+        ) { padding ->
+            PullToRefreshBox(
+                isRefreshing = sync.refreshing,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize().padding(padding),
+            ) {
+                when (selectedTab) {
+                    0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
+                    else -> BalancesTab(balances, currency)
+                }
             }
         }
-    }
 
-    val currentBalances = balances
-    if (settling && currentBalances != null) {
-        val settlementWhat = stringResource(R.string.settle_bill_what)
-        SettleSheet(
-            projectName = project?.name.orEmpty(),
-            balances = currentBalances,
-            currency = currency,
-            canRecord = project?.canEdit == true,
-            onRecord = { viewModel.recordSettlement(it, settlementWhat) },
-            onDismiss = { settling = false },
-        )
-    }
+        val currentBalances = balances
+        if (settling && currentBalances != null) {
+            val settlementWhat = stringResource(R.string.settle_bill_what)
+            SettleSheet(
+                projectName = project?.name.orEmpty(),
+                balances = currentBalances,
+                currency = currency,
+                canRecord = project?.canEdit == true,
+                onRecord = { viewModel.recordSettlement(it, settlementWhat) },
+                onDismiss = { settling = false },
+            )
+        }
 
-    if (confirmLeave) {
-        AlertDialog(
-            onDismissRequest = { confirmLeave = false },
-            icon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
-            title = { Text(stringResource(R.string.leave_title)) },
-            text = { Text(stringResource(R.string.leave_text)) },
-            confirmButton = {
-                TextButton(onClick = { confirmLeave = false; viewModel.leave() }) {
-                    Text(stringResource(R.string.action_leave))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
+        if (confirmLeave) {
+            AlertDialog(
+                onDismissRequest = { confirmLeave = false },
+                icon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                title = { Text(stringResource(R.string.leave_title)) },
+                text = { Text(stringResource(R.string.leave_text)) },
+                confirmButton = {
+                    TextButton(onClick = { confirmLeave = false; viewModel.leave() }) {
+                        Text(stringResource(R.string.action_leave))
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.action_cancel)) }
+                },
+            )
+        }
     }
 }
 
@@ -236,7 +241,13 @@ private fun BillsTab(bills: List<BillItem>?, currency: String, onOpenBill: ((Lon
 private fun BillRow(bill: BillItem, currency: String, onOpen: ((Long) -> Unit)?) {
     ListItem(
         modifier = if (onOpen != null) Modifier.clickable { onOpen(bill.id) } else Modifier,
-        leadingContent = { Avatar(bill.payerName, bill.payerColor, emoji = bill.categoryIcon?.takeIf { it.isNotBlank() }) },
+        leadingContent = {
+            Avatar(
+                bill.payerName, bill.payerColor,
+                emoji = bill.categoryIcon?.takeIf { it.isNotBlank() },
+                userId = bill.payerUserId,
+            )
+        },
         headlineContent = { Text(bill.what, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(
@@ -289,7 +300,7 @@ private fun BalanceRow(member: MemberBalance, currency: String) {
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     ListItem(
-        leadingContent = { Avatar(member.name, member.color) },
+        leadingContent = { Avatar(member.name, member.color, userId = member.userId) },
         headlineContent = { Text(member.name) },
         supportingContent = {
             Text(

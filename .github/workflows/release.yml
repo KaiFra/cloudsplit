@@ -79,7 +79,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Run tests
-        run: ./gradlew :shared:testAndroidHostTest
+        run: ./gradlew :shared:testAndroidHostTest 2>&1 | tee -a gradle.log; exit ${PIPESTATUS[0]}
 
       - name: Build release APK
         env:
@@ -88,7 +88,7 @@ jobs:
           CLOUDSPLIT_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           # Falls back to the keystore password, which is the usual setup for PKCS12 keystores.
           CLOUDSPLIT_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: ./gradlew :androidApp:assembleRelease
+        run: ./gradlew :androidApp:assembleRelease 2>&1 | tee -a gradle.log; exit ${PIPESTATUS[0]}
 
       - name: Verify signature and collect files
         run: |
@@ -132,6 +132,30 @@ jobs:
           name: mapping-${{ env.VERSION }}
           path: androidApp/build/outputs/mapping/release/mapping.txt
           if-no-files-found: warn
+
+      # Shows Gradle and R8 errors as annotations, so they can be read without the logs.
+      - name: Annotate failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os, glob
+          if os.path.exists("gradle.log"):
+              lines = open("gradle.log", errors="replace").read().splitlines()
+              for line in lines:
+                  if line.startswith("e: ") or line.startswith("ERROR: "):
+                      print("::error title=Error::" + line.strip().replace("%", "%25")[:3000])
+              for i, line in enumerate(lines):
+                  if line.startswith("* What went wrong:"):
+                      block = []
+                      for detail in lines[i + 1:i + 40]:
+                          if detail.startswith("* Try:"):
+                              break
+                          block.append(detail.replace("%", "%25"))
+                      print("::error title=Gradle::" + "%0A".join(block).strip()[:3000])
+          # Rules R8 suggests for classes it couldn't find.
+          for path in glob.glob("androidApp/build/outputs/mapping/release/missing_rules.txt"):
+              print("::error title=R8 missing_rules.txt::" + open(path).read().replace("%", "%25").replace("\n", "%0A")[:3000])
+          PY
 
       - name: Remove keystore
         if: always()

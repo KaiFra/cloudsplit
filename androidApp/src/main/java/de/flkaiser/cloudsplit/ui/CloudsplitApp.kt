@@ -9,6 +9,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import de.flkaiser.cloudsplit.ui.about.AboutScreen
+import de.flkaiser.cloudsplit.ui.account.AccountProjectsScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
@@ -32,6 +33,10 @@ object AboutRoute
 /** @param billId local id of the bill to edit, null for a new one. */
 @Serializable
 data class EditBillRoute(val projectId: Long, val billId: Long? = null)
+
+/** @param accountName name of a Nextcloud app account, see NextcloudAccount. */
+@Serializable
+data class AccountProjectsRoute(val accountName: String)
 
 @Composable
 fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () -> Unit) {
@@ -63,6 +68,7 @@ fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () ->
                         popUpTo<ProjectsRoute>()
                     }
                 },
+                onAccountChosen = { navController.navigate(AccountProjectsRoute(it)) },
             )
         }
         composable<ProjectRoute> { entry ->
@@ -80,6 +86,15 @@ fun CloudsplitApp(incomingLink: StateFlow<String?>, onIncomingLinkHandled: () ->
                 projectId = route.projectId,
                 billId = route.billId,
                 onClose = { navController.popBackStack() },
+            )
+        }
+        composable<AccountProjectsRoute> { entry ->
+            AccountProjectsScreen(
+                accountName = entry.toRoute<AccountProjectsRoute>().accountName,
+                onBack = { navController.popBackStack() },
+                onOpenProject = { projectId ->
+                    navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
+                },
             )
         }
     }

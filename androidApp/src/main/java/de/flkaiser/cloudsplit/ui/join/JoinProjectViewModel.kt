@@ -5,11 +5,14 @@ import androidx.lifecycle.viewModelScope
 import de.flkaiser.cloudsplit.data.AlreadyJoinedException
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.link.AccountProjectLink
+import de.flkaiser.cloudsplit.link.NextcloudAccount
 import de.flkaiser.cloudsplit.link.ProjectLink
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -50,6 +53,10 @@ class JoinProjectViewModel(
 ) : ViewModel() {
     private val _state = MutableStateFlow(JoinUiState(linkText = initialLink.orEmpty()))
     val state: StateFlow<JoinUiState> = _state.asStateFlow()
+
+    /** Nextcloud app accounts used before, offered as shortcuts. */
+    val recentAccounts: StateFlow<List<NextcloudAccount>> = repository.observeAccounts()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun setMode(mode: JoinMode) = _state.update { current ->
         // Carry a valid link over so switching to manual lets the user tweak it.
