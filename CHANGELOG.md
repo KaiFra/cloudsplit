@@ -8,6 +8,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Added
 
 - Notifications about bills others added: projects sync in the background, without Google services. A project without changes costs a single small request
@@ -51,6 +53,7 @@ First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster w
 - Renamed the app from MoneyBuster to Cloudsplit, app id `de.flkaiser.cloudsplit`
 - IHateMoney and local-only projects from MoneyBuster are no longer supported
 
-[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.2.0
 [0.1.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.1.0
