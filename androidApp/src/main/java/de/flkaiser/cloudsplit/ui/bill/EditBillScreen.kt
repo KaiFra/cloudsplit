@@ -81,37 +81,15 @@ fun EditBillScreen(projectId: Long, billId: Long?, onClose: () -> Unit) {
 
     LaunchedEffect(state.done) { if (state.done) onClose() }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (state.isNew) R.string.bill_new_title else R.string.bill_edit_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
-                },
-                actions = {
-                    if (!state.isNew) {
-                        IconButton(onClick = { confirmDelete = true }) {
-                            Icon(Icons.Outlined.Delete, stringResource(R.string.action_delete))
-                        }
-                    }
-                    TextButton(onClick = viewModel::save, enabled = state.data != null) {
-                        Text(stringResource(R.string.action_save))
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        val data = state.data ?: return@Scaffold
-        BillFormContent(
-            state = state,
-            data = data,
-            onChange = viewModel::update,
-            onToggleOwer = viewModel::toggleOwer,
-            onToggleAll = viewModel::toggleAllOwers,
-            onSave = viewModel::save,
-            modifier = Modifier.padding(padding),
-        )
-    }
+    EditBillContent(
+        state = state,
+        onClose = onClose,
+        onDelete = { confirmDelete = true },
+        onSave = viewModel::save,
+        onChange = viewModel::update,
+        onToggleOwer = viewModel::toggleOwer,
+        onToggleAll = viewModel::toggleAllOwers,
+    )
 
     if (confirmDelete) {
         AlertDialog(
@@ -127,6 +105,51 @@ fun EditBillScreen(projectId: Long, billId: Long?, onClose: () -> Unit) {
             dismissButton = {
                 TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
             },
+        )
+    }
+}
+
+/** The bill editor without its view model, also used for the README screenshots. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun EditBillContent(
+    state: EditBillUiState,
+    onClose: () -> Unit,
+    onDelete: () -> Unit,
+    onSave: () -> Unit,
+    onChange: ((BillForm) -> BillForm) -> Unit,
+    onToggleOwer: (Long) -> Unit,
+    onToggleAll: () -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(if (state.isNew) R.string.bill_new_title else R.string.bill_edit_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onClose) { Icon(Icons.Filled.Close, stringResource(R.string.action_close)) }
+                },
+                actions = {
+                    if (!state.isNew) {
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Outlined.Delete, stringResource(R.string.action_delete))
+                        }
+                    }
+                    TextButton(onClick = onSave, enabled = state.data != null) {
+                        Text(stringResource(R.string.action_save))
+                    }
+                },
+            )
+        },
+    ) { padding ->
+        val data = state.data ?: return@Scaffold
+        BillFormContent(
+            state = state,
+            data = data,
+            onChange = onChange,
+            onToggleOwer = onToggleOwer,
+            onToggleAll = onToggleAll,
+            onSave = onSave,
+            modifier = Modifier.padding(padding),
         )
     }
 }

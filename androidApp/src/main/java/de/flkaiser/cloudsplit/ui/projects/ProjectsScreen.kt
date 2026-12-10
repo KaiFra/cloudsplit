@@ -63,7 +63,7 @@ fun ProjectsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProjectsContent(
+internal fun ProjectsContent(
     projects: List<ProjectSummary>?,
     onJoinProject: () -> Unit,
     onOpenProject: (Long) -> Unit,
