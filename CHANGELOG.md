@@ -8,6 +8,10 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Notifications about bills that others changed or deleted, besides new ones. They have their own notification category, so they can be turned off separately in the system settings
+
 ## [0.5.0] - 2026-12-11
 
 ### Added

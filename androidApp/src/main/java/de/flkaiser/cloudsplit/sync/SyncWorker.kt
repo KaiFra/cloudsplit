@@ -14,7 +14,7 @@ import de.flkaiser.cloudsplit.api.CospendException
 import java.util.concurrent.TimeUnit
 
 /**
- * Syncs all projects in the background and notifies about bills others added.
+ * Syncs all projects in the background and notifies about bills others added, changed or deleted.
  *
  * Cospend can't push changes to share link users, so this polls. It stays cheap: Android batches
  * the runs with other apps' jobs, and a project without changes costs one small request.
