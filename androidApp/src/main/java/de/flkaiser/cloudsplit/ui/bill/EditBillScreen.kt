@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -34,6 +35,9 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -177,11 +181,24 @@ private fun BillFormContent(
             onValueChange = { value -> onChange { it.copy(amount = value) } },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.bill_amount_label)) },
-            suffix = data.currencyName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-            isError = state.showErrors && state.amountInvalid,
-            supportingText = if (state.showErrors && state.amountInvalid) {
-                { Text(stringResource(R.string.bill_amount_invalid)) }
+            // An empty amount with own amounts is their sum, shown as a hint.
+            placeholder = if (state.amountFromOwn && state.amountValue != null && state.amountValue > 0) {
+                { Text(formatAmount(state.amountValue)) }
             } else null,
+            suffix = data.currencyName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
+            isError = state.showErrors && (state.amountInvalid || state.ownExceedTotal),
+            supportingText = when {
+                state.showErrors && state.amountInvalid -> {
+                    { Text(stringResource(R.string.bill_amount_invalid)) }
+                }
+                state.ownExceedTotal -> {
+                    { Text(stringResource(R.string.bill_own_exceed_total, Format.money(-state.rest, data.currencyName))) }
+                }
+                state.amountFromOwn -> {
+                    { Text(stringResource(R.string.bill_amount_from_own)) }
+                }
+                else -> null
+            },
             singleLine = true,
             textStyle = MaterialTheme.typography.titleLarge,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
@@ -207,24 +224,51 @@ private fun BillFormContent(
                     Text(stringResource(if (everyone) R.string.bill_owers_none else R.string.bill_owers_all))
                 }
             }
+            SplitModeRow(form.ownAmountsOn) { on -> onChange { it.copy(ownAmountsOn = on) } }
+            if (form.ownAmountsOn) {
+                Text(
+                    if (state.rest > 0.0) {
+                        stringResource(R.string.bill_own_rest, Format.money(state.rest, data.currencyName))
+                    } else {
+                        stringResource(R.string.bill_own_hint)
+                    },
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (state.showErrors && state.owersMissing) {
                 Text(
-                    stringResource(R.string.bill_owers_required),
+                    stringResource(if (form.ownAmountsOn) R.string.bill_own_rest_owers_required else R.string.bill_owers_required),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
             state.members.forEach { member ->
                 val selected = member.id in form.owerIds
+                val share = state.shares[member.id]
                 ListItem(
                     modifier = Modifier.clickable { onToggleOwer(member.id) },
                     leadingContent = { Avatar(member.name, member.color, userId = member.userId, source = avatarSource, size = 32.dp) },
                     headlineContent = { Text(member.name) },
+                    // With own amounts the field takes the room, so the total share moves below the name.
+                    supportingContent = if (form.ownAmountsOn && share != null) {
+                        { Text(stringResource(R.string.bill_own_share, Format.money(share, data.currencyName))) }
+                    } else null,
                     trailingContent = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            state.shares[member.id]?.let {
+                            if (form.ownAmountsOn) {
+                                OwnAmountField(
+                                    value = form.ownAmounts[member.id].orEmpty(),
+                                    isError = member.id in state.ownInvalid,
+                                    currencyName = data.currencyName,
+                                    onValueChange = { value ->
+                                        onChange { it.copy(ownAmounts = it.ownAmounts + (member.id to value)) }
+                                    },
+                                )
+                            } else if (share != null) {
                                 Text(
-                                    Format.money(it, data.currencyName),
+                                    Format.money(share, data.currencyName),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -324,6 +368,36 @@ private fun CategoryField(data: BillEditorData, categoryId: Long?, onChange: (Lo
             }
         }
     }
+}
+
+/** Equal split, or own amounts per member on top of an equally split rest. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SplitModeRow(ownAmountsOn: Boolean, onChange: (Boolean) -> Unit) {
+    val labels = listOf(R.string.bill_split_equal, R.string.bill_split_own)
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        labels.forEachIndexed { index, label ->
+            SegmentedButton(
+                selected = ownAmountsOn == (index == 1),
+                onClick = { onChange(index == 1) },
+                shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+            ) { Text(stringResource(label)) }
+        }
+    }
+}
+
+@Composable
+private fun OwnAmountField(value: String, isError: Boolean, currencyName: String, onValueChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.width(120.dp),
+        placeholder = { Text(formatAmount(0.0)) },
+        suffix = currencyName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
+        isError = isError,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+    )
 }
 
 @Composable

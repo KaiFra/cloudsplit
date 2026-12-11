@@ -123,6 +123,14 @@
     <string name="bill_owers_all">Everyone</string>
     <string name="bill_owers_none">Nobody</string>
     <string name="bill_owers_required">Choose at least one person</string>
+    <string name="bill_split_equal">Split equally</string>
+    <string name="bill_split_own">Own amounts</string>
+    <string name="bill_own_hint">Enter what each person had. Anything left of the amount is split equally among the ticked people.</string>
+    <string name="bill_own_rest">%1$s left, split equally among the ticked people</string>
+    <string name="bill_own_rest_owers_required">Tick who shares what\'s left</string>
+    <string name="bill_own_share">Pays %1$s</string>
+    <string name="bill_own_exceed_total">The own amounts are %1$s more than the amount</string>
+    <string name="bill_amount_from_own">Empty: the sum of the own amounts</string>
     <string name="bill_date_label">Date</string>
     <string name="bill_pick_date">Pick date</string>
     <string name="bill_category_label">Category</string>

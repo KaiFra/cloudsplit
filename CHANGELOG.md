@@ -8,6 +8,10 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Own amounts per person in the bill editor, for restaurant bills and the like: switch "For whom" to "Own amounts" and enter what each person had. Anything left of the amount (shared starters, tip) is split equally among the ticked people; leave the amount empty to use the sum. Since Cospend bills have one amount for everyone, this saves one bill per person plus one for the shared rest, like Cospend's web interface
+
 ## [0.5.0] - 2026-12-11
 
 ### Added

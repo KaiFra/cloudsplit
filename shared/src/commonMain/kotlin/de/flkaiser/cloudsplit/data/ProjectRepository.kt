@@ -458,22 +458,34 @@ class ProjectRepository(
 
     /** Saves a new bill ([billId] null) or changes an existing one on this device; [refresh] uploads it. */
     suspend fun saveBill(projectId: Long, billId: Long?, draft: BillDraft): Long = withContext(ioDispatcher) {
+        db.transactionWithResult { saveBillLocally(projectId, billId, draft) }
+    }
+
+    /**
+     * Saves a bill that was split into several (own amounts per member): the first one replaces
+     * [billId] if given, the others are new. All or nothing. Returns the ids in [drafts]' order.
+     */
+    suspend fun saveBills(projectId: Long, billId: Long?, drafts: List<BillDraft>): List<Long> = withContext(ioDispatcher) {
         db.transactionWithResult {
-            val id = if (billId == null) {
-                db.billQueries.insertLocal(
-                    projectId, draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId,
-                )
-                db.billQueries.lastInsertRowId().executeAsOne()
-            } else {
-                db.billQueries.updateLocal(
-                    draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId, billId,
-                )
-                db.billQueries.deleteOwers(billId)
-                billId
-            }
-            draft.owerIds.forEach { db.billQueries.insertOwer(id, it) }
-            id
+            drafts.mapIndexed { index, draft -> saveBillLocally(projectId, billId.takeIf { index == 0 }, draft) }
         }
+    }
+
+    private fun saveBillLocally(projectId: Long, billId: Long?, draft: BillDraft): Long {
+        val id = if (billId == null) {
+            db.billQueries.insertLocal(
+                projectId, draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId,
+            )
+            db.billQueries.lastInsertRowId().executeAsOne()
+        } else {
+            db.billQueries.updateLocal(
+                draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId, billId,
+            )
+            db.billQueries.deleteOwers(billId)
+            billId
+        }
+        draft.owerIds.forEach { db.billQueries.insertOwer(id, it) }
+        return id
     }
 
     /**
