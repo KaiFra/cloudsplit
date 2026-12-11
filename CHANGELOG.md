@@ -12,6 +12,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 - Log in to Nextcloud without the Nextcloud app: enter the server address, log in in the browser (two-factor authentication included) and see all your Cospend projects. Cloudsplit gets its own app password, stored encrypted on the device, and never sees your password
 - Log out of such an account in its project list; this also revokes the app password on the server
+- Scan the QR code of a Cospend project on the join screen, from Cospend's sharing settings or another phone's Cloudsplit
+- Paste a whole message with a share link on the join screen: Cloudsplit takes the link out of it. Below Android 12, tapping a Cospend web share link also offers to open it in Cloudsplit
 - Search and filter the bills of a project: by text (what, comment, payer, category), payer, category and date range, with the number and total of the bills found. Works offline
 
 ### Changed

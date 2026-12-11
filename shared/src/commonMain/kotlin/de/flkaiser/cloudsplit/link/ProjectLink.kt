@@ -40,6 +40,8 @@ data class ProjectLink(override val serverUrl: String, val projectId: String, va
         /** Same rule as Cospend's public API routes. */
         private val TOKEN_REGEX = Regex("^[a-zA-Z0-9]{4,64}$")
 
+        private val WHITESPACE = Regex("\\s+")
+
         fun isValidToken(token: String): Boolean = TOKEN_REGEX.matches(token)
 
         /**
@@ -68,6 +70,16 @@ data class ProjectLink(override val serverUrl: String, val projectId: String, va
             if (isValidToken(link.projectId) || link.projectId.isBlank()) return null
             return AccountProjectLink(link.serverUrl, link.projectId)
         }
+
+        /**
+         * Finds the first project link in a text, e.g. a shared message like "Join our trip: https://…".
+         * Returns the link as written, or null if the text contains none.
+         */
+        fun findLink(text: String): String? = text
+            .split(WHITESPACE)
+            // Try the word as is first: a password at the end of a cospend:// link may end with a dot.
+            .flatMap { listOf(it, it.trim('<', '>', '(', ')', '[', ']', '"', '\'', ',', ';', '.', '!', '?')) }
+            .firstOrNull { it.isNotEmpty() && (parse(it) != null || parseAccountLink(it) != null) }
 
         private fun parseUrl(input: String): Url? =
             runCatching { Url(input.trim()) }.getOrNull()?.takeIf { it.host.isNotBlank() }
