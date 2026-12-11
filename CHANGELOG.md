@@ -15,6 +15,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ### Changed
 
+- Clearer join screen: accounts used before and the ways to add one form a single list, with profile pictures and whether the account is logged in here or comes from the Nextcloud app; the Join button sits below the share link
 - When the projects of a Nextcloud account can't be loaded, the screen explains why and what to do, instead of a message at the bottom that disappears
 
 ### Fixed

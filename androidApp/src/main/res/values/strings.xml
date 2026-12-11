@@ -14,7 +14,7 @@
     <string name="action_hide_password">Hide password</string>
 
     <string name="join_title">Join project</string>
-    <string name="join_mode_link">Share link</string>
+    <string name="join_mode_link">Paste link</string>
     <string name="join_mode_manual">Enter manually</string>
     <string name="join_link_hint">Paste the share link of a Cospend project. You find it in Cospend under the project\'s sharing settings.</string>
     <string name="join_link_label">Share link</string>
@@ -32,10 +32,14 @@
     <string name="join_joining">Connecting…</string>
     <string name="join_already_joined">You already joined this project</string>
     <string name="join_account_title">Nextcloud account</string>
-    <string name="join_account_text">Log in to your Nextcloud, or use an account of the Nextcloud app on this phone, to see all your Cospend projects. No share link needed.</string>
-    <string name="action_log_in">Log in</string>
-    <string name="action_nextcloud_app">Nextcloud app</string>
-    <string name="join_or_link">Or join with a share link</string>
+    <string name="join_account_text">See all Cospend projects of your Nextcloud account and join them, no share link needed.</string>
+    <string name="join_account_logged_in">Logged in</string>
+    <string name="join_account_app">Nextcloud app</string>
+    <string name="join_log_in">Log in to Nextcloud</string>
+    <string name="join_log_in_text">Enter your server address and log in in the browser</string>
+    <string name="join_use_app">Use the Nextcloud app</string>
+    <string name="join_use_app_text">Choose an account the Nextcloud app on this phone is signed in to</string>
+    <string name="join_or_link">Share link</string>
 
     <string name="account_projects_title">Cospend projects</string>
     <string name="account_projects_empty_title">No projects yet</string>

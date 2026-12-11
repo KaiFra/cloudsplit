@@ -3,41 +3,46 @@ package de.flkaiser.cloudsplit.ui.join
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemColors
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -45,6 +50,7 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -57,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -74,13 +81,15 @@ import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.link.NextcloudAccount
 import de.flkaiser.cloudsplit.link.ProjectLink
 import de.flkaiser.cloudsplit.nextcloud.AccountPickResult
+import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.nextcloud.PickNextcloudAccount
+import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.time.Duration.Companion.seconds
 
 @Composable
 fun JoinProjectScreen(
@@ -92,7 +101,12 @@ fun JoinProjectScreen(
 ) {
     val container = appContainer()
     val viewModel = viewModel {
-        JoinProjectViewModel(container.repository, initialLink, container.appPasswordLogins.accounts)
+        JoinProjectViewModel(
+            container.repository,
+            initialLink,
+            container.appPasswordLogins.accounts,
+            container.nextcloudAccounts::get,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val recentAccounts by viewModel.recentAccounts.collectAsStateWithLifecycle()
@@ -130,7 +144,7 @@ fun JoinProjectScreen(
         onBack = onBack,
         onChooseAccount = { pickAccount.launch(Unit) },
         onLogin = onLogin,
-        onRecentAccount = { onAccountChosen(it.name) },
+        onRecentAccount = { onAccountChosen(it.account.name) },
         onModeChange = viewModel::setMode,
         onLinkTextChange = viewModel::setLinkText,
         onLinkPasswordChange = viewModel::setLinkPassword,
@@ -145,12 +159,12 @@ fun JoinProjectScreen(
 @Composable
 private fun JoinProjectContent(
     state: JoinUiState,
-    recentAccounts: List<NextcloudAccount>,
+    recentAccounts: List<RecentAccount>,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onChooseAccount: () -> Unit,
     onLogin: () -> Unit,
-    onRecentAccount: (NextcloudAccount) -> Unit,
+    onRecentAccount: (RecentAccount) -> Unit,
     onModeChange: (JoinMode) -> Unit,
     onLinkTextChange: (String) -> Unit,
     onLinkPasswordChange: (String) -> Unit,
@@ -171,42 +185,22 @@ private fun JoinProjectContent(
             )
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        bottomBar = {
-            Button(
-                onClick = onJoin,
-                enabled = state.result != null && !state.joining,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .padding(16.dp),
-            ) {
-                if (state.joining) {
-                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                    Text(stringResource(R.string.join_joining), Modifier.padding(start = 12.dp))
-                } else {
-                    Text(stringResource(R.string.action_join))
-                }
-            }
-        },
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         ) {
-            AccountCard(recentAccounts, onLogin, onChooseAccount, onRecentAccount)
-            Text(
-                stringResource(R.string.join_or_link),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
+            SectionTitle(stringResource(R.string.join_account_title))
+            SectionText(stringResource(R.string.join_account_text))
+            AccountList(recentAccounts, onRecentAccount, onLogin, onChooseAccount)
 
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SectionTitle(stringResource(R.string.join_or_link), Modifier.padding(top = 32.dp))
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
                 JoinMode.entries.forEachIndexed { index, mode ->
                     SegmentedButton(
                         selected = state.mode == mode,
@@ -231,53 +225,133 @@ private fun JoinProjectContent(
                 }
             }
 
-            when (state.mode) {
-                JoinMode.Link -> LinkInput(state, onLinkTextChange, onLinkPasswordChange)
-                JoinMode.Manual -> ManualInput(state, onServerChange, onProjectIdChange, onPasswordChange)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (state.mode) {
+                    JoinMode.Link -> LinkInput(state, onLinkTextChange, onLinkPasswordChange)
+                    JoinMode.Manual -> ManualInput(state, onServerChange, onProjectIdChange, onPasswordChange)
+                }
             }
 
             AnimatedVisibility(visible = state.result != null) {
-                state.result?.let { ProjectSummary(it) }
+                state.result?.let { ProjectSummary(it, Modifier.padding(top = 8.dp)) }
+            }
+
+            Button(
+                onClick = onJoin,
+                enabled = state.result != null && !state.joining,
+                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+            ) {
+                if (state.joining) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    Text(stringResource(R.string.join_joining), Modifier.padding(start = 12.dp))
+                } else {
+                    Text(stringResource(R.string.action_join))
+                }
             }
         }
     }
 }
 
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(bottom = 4.dp),
+    )
+}
+
+@Composable
+private fun SectionText(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 12.dp),
+    )
+}
+
 /**
- * Joining with a Nextcloud account lists all its projects, no share link needed: logged in here with
- * Login Flow v2, or an account of the Nextcloud app.
+ * Joining with a Nextcloud account lists all its projects, no share link needed: accounts used before,
+ * then the two ways to add one (Login Flow v2 in the browser, or an account of the Nextcloud app), all as
+ * rows of one list.
  */
 @Composable
-private fun AccountCard(
-    recentAccounts: List<NextcloudAccount>,
+private fun AccountList(
+    recentAccounts: List<RecentAccount>,
+    onRecentAccount: (RecentAccount) -> Unit,
     onLogin: () -> Unit,
     onChooseAccount: () -> Unit,
-    onRecentAccount: (NextcloudAccount) -> Unit,
 ) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(stringResource(R.string.join_account_title), style = MaterialTheme.typography.titleMedium)
-            }
-            Text(
-                stringResource(R.string.join_account_text),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            recentAccounts.forEach { account ->
-                AssistChip(
-                    onClick = { onRecentAccount(account) },
-                    label = { Text(account.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { Icon(Icons.Outlined.Cloud, contentDescription = null, Modifier.size(18.dp)) },
+    val colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            recentAccounts.forEach { recent ->
+                ListItem(
+                    modifier = Modifier.clickable { onRecentAccount(recent) },
+                    colors = colors,
+                    leadingContent = {
+                        Avatar(
+                            recent.user, colorHex = null, userId = recent.userId,
+                            source = AvatarSource(recent.account.serverUrl, recent.account.name),
+                        )
+                    },
+                    headlineContent = { Text(recent.user, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    supportingContent = {
+                        val kind = stringResource(
+                            if (recent.loggedIn) R.string.join_account_logged_in else R.string.join_account_app
+                        )
+                        Text("${recent.host} · $kind", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    },
+                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilledTonalButton(onClick = onLogin) { Text(stringResource(R.string.action_log_in)) }
-                OutlinedButton(onClick = onChooseAccount) { Text(stringResource(R.string.action_nextcloud_app)) }
-            }
+            if (recentAccounts.isNotEmpty()) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            AddAccountItem(
+                Icons.AutoMirrored.Outlined.Login,
+                stringResource(R.string.join_log_in),
+                stringResource(R.string.join_log_in_text),
+                colors,
+                onLogin,
+            )
+            AddAccountItem(
+                Icons.Outlined.PhoneAndroid,
+                stringResource(R.string.join_use_app),
+                stringResource(R.string.join_use_app_text),
+                colors,
+                onChooseAccount,
+            )
         }
     }
+}
+
+@Composable
+private fun AddAccountItem(
+    icon: ImageVector,
+    title: String,
+    text: String,
+    colors: ListItemColors,
+    onClick: () -> Unit,
+) {
+    ListItem(
+        modifier = Modifier.clickable(onClick = onClick),
+        colors = colors,
+        leadingContent = {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(icon, contentDescription = null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+        },
+        headlineContent = { Text(title) },
+        supportingContent = { Text(text) },
+    )
 }
 
 private val INVALID_LINK_DELAY = 1.seconds
@@ -299,11 +373,6 @@ private fun LinkInput(
     }
     val showInvalid = state.linkInvalid && inputSettled
 
-    Text(
-        stringResource(R.string.join_link_hint),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     OutlinedTextField(
         value = state.linkText,
         onValueChange = onLinkTextChange,
@@ -329,18 +398,16 @@ private fun LinkInput(
             }
         },
         isError = showInvalid,
-        supportingText = if (showInvalid) {
-            {
-                val accountLink = state.accountLink
-                Text(
-                    if (accountLink != null) {
-                        stringResource(R.string.join_link_needs_account, accountLink.projectId)
-                    } else {
-                        stringResource(R.string.join_link_invalid)
-                    }
-                )
-            }
-        } else null,
+        supportingText = {
+            val accountLink = state.accountLink
+            Text(
+                when {
+                    !showInvalid -> stringResource(R.string.join_link_hint)
+                    accountLink != null -> stringResource(R.string.join_link_needs_account, accountLink.projectId)
+                    else -> stringResource(R.string.join_link_invalid)
+                }
+            )
+        },
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
     )
@@ -415,8 +482,12 @@ private fun PasswordField(value: String, onValueChange: (String) -> Unit, label:
 }
 
 @Composable
-private fun ProjectSummary(link: ProjectLink) {
-    OutlinedCard(Modifier.fillMaxWidth()) {
+private fun ProjectSummary(link: ProjectLink, modifier: Modifier = Modifier) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        modifier = modifier.fillMaxWidth(),
+    ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.join_summary_title), style = MaterialTheme.typography.titleMedium)
             SummaryRow(Icons.Outlined.Dns, stringResource(R.string.join_server_label), link.serverUrl)
@@ -457,7 +528,9 @@ private fun JoinProjectPreview() {
     CloudsplitTheme(dynamicColor = false) {
         JoinProjectContent(
             state = JoinUiState(linkText = "https://cloud.example.com/index.php/apps/cospend/s/abc123"),
-            recentAccounts = listOf(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com")),
+            recentAccounts = listOf(
+                RecentAccount(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com"), "kai", loggedIn = true),
+            ),
             snackbarHostState = remember { SnackbarHostState() },
             onBack = {}, onChooseAccount = {}, onLogin = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onLinkPasswordChange = {},
             onServerChange = {}, onProjectIdChange = {}, onPasswordChange = {}, onJoin = {},
