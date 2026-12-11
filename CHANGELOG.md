@@ -8,6 +8,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-11
+
 ### Added
 
 - Log in to Nextcloud without the Nextcloud app: enter the server address, log in in the browser (two-factor authentication included) and see all your Cospend projects. Cloudsplit gets its own app password, stored encrypted on the device, and never sees your password
@@ -77,7 +79,8 @@ First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster w
 - Renamed the app from MoneyBuster to Cloudsplit, app id `de.flkaiser.cloudsplit`
 - IHateMoney and local-only projects from MoneyBuster are no longer supported
 
-[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.2.0
