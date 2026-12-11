@@ -12,6 +12,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 - Notifications about bills that others changed or deleted, besides new ones. They have their own notification category, so they can be turned off separately in the system settings
 - Manage the members of a project (menu > Members): add members, rename them, change their weight and color, deactivate or remove them. Needs maintainer access to the project and a connection. Members removed on the server now also disappear from the app
+- Home screen widget with who owes whom in each project; tapping a project opens it. It updates after every sync
+- App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
 
 ## [0.5.0] - 2026-12-11
 

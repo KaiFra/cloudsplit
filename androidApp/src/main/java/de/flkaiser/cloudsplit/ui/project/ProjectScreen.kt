@@ -69,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -91,6 +92,7 @@ import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
+import de.flkaiser.cloudsplit.widget.AppShortcuts
 import kotlinx.coroutines.flow.drop
 
 @Composable
@@ -121,7 +123,19 @@ fun ProjectScreen(
     var sharing by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
-    LaunchedEffect(sync.left) { if (sync.left) onBack() }
+    val context = LocalContext.current
+    LaunchedEffect(sync.left) {
+        if (sync.left) {
+            AppShortcuts.projectLeft(context, projectId)
+            onBack()
+        }
+    }
+    // Offers the project as a launcher shortcut; updated when its name or access changes.
+    val shortcutName = project?.name
+    val shortcutCanEdit = project?.canEdit == true
+    LaunchedEffect(shortcutName, shortcutCanEdit) {
+        if (shortcutName != null && !sync.left) AppShortcuts.projectOpened(context, projectId, shortcutName, shortcutCanEdit)
+    }
 
     val error = sync.error
     val errorText = error?.let { errorMessage(it) }

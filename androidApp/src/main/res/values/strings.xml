@@ -211,6 +211,12 @@
     <string name="remove_member_title">Remove %1$s?</string>
     <string name="remove_member_text">Members who are part of bills, including bills in the trash bin, are only deactivated.</string>
 
+    <string name="widget_balance_name">Balances</string>
+    <string name="widget_balance_title">Cloudsplit</string>
+    <string name="widget_balance_description">Who owes whom in your projects</string>
+    <string name="shortcut_new_bill">New bill in %1$s</string>
+    <string name="shortcut_project_gone">This project was removed from Cloudsplit</string>
+
     <string name="notification_channel_new_bills">New bills</string>
     <string name="notification_channel_new_bills_description">Bills that others added to your projects</string>
     <string name="notification_bill_line">%1$s paid %2$s for %3$s</string>
