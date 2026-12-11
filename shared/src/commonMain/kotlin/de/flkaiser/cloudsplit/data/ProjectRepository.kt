@@ -11,6 +11,7 @@ import de.flkaiser.cloudsplit.api.MemberPayload
 import de.flkaiser.cloudsplit.api.ProjectInfoDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
+import de.flkaiser.cloudsplit.domain.CospendCsv
 import de.flkaiser.cloudsplit.domain.BillShare
 import de.flkaiser.cloudsplit.domain.MonthStat
 import de.flkaiser.cloudsplit.domain.Settlement
@@ -745,6 +746,39 @@ class ProjectRepository(
         firstError?.let { throw it }
     }
 
+
+    /**
+     * The project as CSV in Cospend's export format, from the data on this device (so changes not
+     * uploaded yet are included, deleted bills are not).
+     */
+    suspend fun exportCsv(projectId: Long): String = withContext(ioDispatcher) {
+        val members = db.memberQueries.selectByProject(projectId).executeAsList()
+        val csvMembers = members.associate { it.id to CospendCsv.Member(it.name, it.weight, it.activated, it.color) }
+        val owers = db.billQueries.sharesForProject(projectId).executeAsList()
+            .groupBy({ it.id }, { it.member_id })
+        val bills = db.billQueries.exportBills(projectId).executeAsList().mapNotNull { bill ->
+            val payer = csvMembers[bill.payer_id] ?: return@mapNotNull null
+            CospendCsv.Bill(
+                what = bill.what,
+                amount = bill.amount,
+                timestamp = bill.timestamp,
+                payer = payer,
+                owerNames = owers[bill.id].orEmpty().mapNotNull { csvMembers[it]?.name }.sortedBy { it.lowercase() },
+                repeat = bill.repeat,
+                categoryId = bill.category_id ?: 0,
+                paymentModeId = bill.payment_mode_id ?: 0,
+                comment = bill.comment,
+            )
+        }
+        CospendCsv.export(
+            members = members.mapNotNull { csvMembers[it.id] },
+            bills = bills,
+            categories = db.categoryQueries.selectCategories(projectId).executeAsList()
+                .map { CospendCsv.Category(it.remote_id, it.name, it.icon, it.color) },
+            paymentModes = db.categoryQueries.selectPaymentModes(projectId).executeAsList()
+                .map { CospendCsv.Category(it.remote_id, it.name, it.icon, it.color) },
+        )
+    }
 
     /** Removes the project from this device only. */
     suspend fun leave(projectId: Long) = withContext(ioDispatcher) {

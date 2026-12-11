@@ -15,6 +15,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Home screen widget with who owes whom in each project; tapping a project opens it. It updates after every sync
 - App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
 - Create Cospend projects in the app: "New project" in the project list of a Nextcloud account, optionally with yourself as the first member. The members screen opens next to add the others
+- Export a project as CSV (menu > Export as CSV), in the format of Cospend's own export: it can be imported into Cospend again or opened in a spreadsheet. Works offline and includes changes not synced yet
 
 ## [0.5.0] - 2026-12-11
 
