@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import de.flkaiser.cloudsplit.link.ProjectLink
 import de.flkaiser.cloudsplit.ui.CloudsplitApp
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -40,13 +39,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handleIntent(intent: Intent) {
-        when (intent.action) {
-            Intent.ACTION_VIEW -> intent.dataString?.let { incomingLink.value = it }
-            // A shared message: take the link out of it, or show the text so the join screen explains it's none.
-            Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }?.let {
-                incomingLink.value = ProjectLink.findLink(it) ?: it.trim()
-            }
-        }
+        if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { incomingLink.value = it }
         if (intent.hasExtra(EXTRA_PROJECT_ID)) incomingProjectId.value = intent.getLongExtra(EXTRA_PROJECT_ID, 0)
     }
 

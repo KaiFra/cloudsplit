@@ -51,12 +51,6 @@
                 <data android:pathPattern="/.*/.*/apps/cospend/s/.*" />
                 <data android:pathPattern="/.*/.*/.*/apps/cospend/s/.*" />
             </intent-filter>
-            <!-- Share a message with a project link to Cloudsplit to join, see MainActivity.handleIntent. -->
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="text/plain" />
-            </intent-filter>
         </activity>
         <!-- Runs the Nextcloud app's account chooser, see AccountPickerActivity. -->
         <activity

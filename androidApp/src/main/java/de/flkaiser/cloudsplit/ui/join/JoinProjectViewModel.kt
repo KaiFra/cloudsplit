@@ -108,7 +108,11 @@ class JoinProjectViewModel(
         }
     }
 
-    fun setLinkText(value: String) = _state.update { it.copy(linkText = value) }
+    /** Takes the link out of a whole pasted message, e.g. "Join our trip: https://…". */
+    fun setLinkText(value: String) = _state.update {
+        val link = if (ProjectLink.parse(value) == null) ProjectLink.findLink(value) else null
+        it.copy(linkText = link ?: value)
+    }
     /** A link from the QR scanner: shown in the link input, whichever input was open. */
     fun setScannedLink(value: String) = _state.update { it.copy(mode = JoinMode.Link, linkText = value) }
     fun setLinkPassword(value: String) = _state.update { it.copy(linkPassword = value) }
