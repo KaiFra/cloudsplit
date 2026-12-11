@@ -6,6 +6,7 @@ import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.Fixtures
 import de.flkaiser.cloudsplit.api.createCospendHttpClient
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
+import de.flkaiser.cloudsplit.domain.Currency
 import de.flkaiser.cloudsplit.domain.Transfer
 import de.flkaiser.cloudsplit.link.ProjectLink
 import io.ktor.client.engine.mock.MockEngine
@@ -100,6 +101,13 @@ class ProjectRepositoryTest {
         val bob = balances.members[0].memberId
         val carol = balances.members[2].memberId
         assertEquals(listOf(Transfer(carol, bob, 3000)), balances.settlement)
+    }
+
+    @Test
+    fun editorOffersTheProjectsCurrencies() = runTest {
+        val id = repository.join(link)
+        // Sorted by name; the one with an exchange rate of 0 is left out.
+        assertEquals(listOf(Currency("CHF", 1.0), Currency("USD", 0.92)), repository.editorData(id).currencies)
     }
 
     @Test

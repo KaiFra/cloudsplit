@@ -52,7 +52,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -172,19 +171,22 @@ private fun BillFormContent(
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
+        AmountField(
             value = form.amount,
             onValueChange = { value -> onChange { it.copy(amount = value) } },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.bill_amount_label)) },
-            suffix = data.currencyName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
-            isError = state.showErrors && state.amountInvalid,
-            supportingText = if (state.showErrors && state.amountInvalid) {
-                { Text(stringResource(R.string.bill_amount_invalid)) }
+            trailingIcon = if (state.currencies.isNotEmpty()) {
+                {
+                    CurrencyPicker(data.currencyName, state.currencies, state.foreignCurrency) { currency ->
+                        onChange { it.copy(currency = currency?.name) }
+                    }
+                }
             } else null,
-            singleLine = true,
+            suffix = data.currencyName.takeIf { it.isNotBlank() && state.currencies.isEmpty() }?.let { { Text(it) } },
+            isError = state.showErrors && state.amountInvalid,
+            supportingText = amountSupportingText(state, data.currencyName),
             textStyle = MaterialTheme.typography.titleLarge,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
         )
 
         SectionTitle(stringResource(R.string.bill_payer_title))
@@ -323,6 +325,21 @@ private fun CategoryField(data: BillEditorData, categoryId: Long?, onChange: (Lo
                 DropdownMenuItem(text = { Text(name) }, onClick = { onChange(id); expanded = false })
             }
         }
+    }
+}
+
+/** An error, or what gets saved when it differs from what's typed: "= 38,64 € · 1 USD = 0,92 €". */
+private fun amountSupportingText(state: EditBillUiState, currencyName: String): (@Composable () -> Unit)? {
+    if (state.showErrors && state.amountInvalid) return { Text(stringResource(R.string.bill_amount_invalid)) }
+    val foreign = state.foreignCurrency
+    val result = state.amountResult
+    if (result == null && foreign == null) return null
+    return {
+        val parts = listOfNotNull(
+            result?.let { stringResource(R.string.bill_amount_result, Format.money(it, currencyName)) },
+            foreign?.let { exchangeRateText(it, currencyName) },
+        )
+        Text(parts.joinToString(" · "))
     }
 }
 

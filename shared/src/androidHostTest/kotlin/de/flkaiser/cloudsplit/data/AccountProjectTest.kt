@@ -164,7 +164,7 @@ class MigrationTest {
         CloudsplitDatabase.Schema.migrate(driver, 1, CloudsplitDatabase.Schema.version)
         val db = CloudsplitDatabase(driver)
 
-        assertEquals(2, CloudsplitDatabase.Schema.version)
+        assertEquals(3, CloudsplitDatabase.Schema.version)
         val project = db.projectQueries.selectById(1).executeAsOne()
         assertEquals("abcd1234", project.token)
         assertEquals("pw", project.password)
@@ -175,6 +175,10 @@ class MigrationTest {
         assertEquals("Alice", member.name)
         assertEquals("#ff0000", member.color)
         assertNull(member.user_id)
+
+        // Version 3 adds the currency table.
+        db.currencyQueries.insert(1, 4, "USD", 0.92)
+        assertEquals("USD", db.currencyQueries.selectByProject(1).executeAsList().single().name)
 
         db.memberQueries.updateFromRemote("Alice", 1.0, true, "#ff0000", "alice", member.id)
         assertEquals("alice", db.memberQueries.selectByProject(1).executeAsList().single().user_id)

@@ -8,6 +8,11 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Calculator in the amount field: type "12,50+8" or "3×4,20" and see the result below it. Buttons for + − × ÷ appear under the field, and "=" or the keyboard's Done key replaces the calculation with its result
+- Foreign currencies: if the Cospend project has extra currencies, pick one next to the amount. Cloudsplit converts the amount to the project's currency with the project's exchange rate and notes the original amount in the bill's name ("Dinner (42.00 USD)"), like Cospend's web interface. Such bills open in their currency again for editing
+
 ## [0.5.0] - 2026-12-11
 
 ### Added

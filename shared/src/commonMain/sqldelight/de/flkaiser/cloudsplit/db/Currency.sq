@@ -1,0 +1,18 @@
+-- A project's extra currencies, read-only copies of the server's, replaced on every sync.
+CREATE TABLE currency (
+    project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+    remote_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    -- 1 unit of this currency in the project's main currency
+    exchange_rate REAL NOT NULL,
+    PRIMARY KEY (project_id, remote_id)
+);
+
+selectByProject:
+SELECT * FROM currency WHERE project_id = ? ORDER BY name COLLATE NOCASE;
+
+deleteByProject:
+DELETE FROM currency WHERE project_id = ?;
+
+insert:
+INSERT INTO currency (project_id, remote_id, name, exchange_rate) VALUES (?, ?, ?, ?);

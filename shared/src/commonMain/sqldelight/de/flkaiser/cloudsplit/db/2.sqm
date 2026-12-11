@@ -1,0 +1,8 @@
+-- Version 2 -> 3: a project's extra currencies.
+CREATE TABLE currency (
+    project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+    remote_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    exchange_rate REAL NOT NULL,
+    PRIMARY KEY (project_id, remote_id)
+);

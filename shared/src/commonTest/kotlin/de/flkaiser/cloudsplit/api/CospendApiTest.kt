@@ -58,6 +58,7 @@ class CospendApiTest {
         assertEquals(null, info.members[1].color)
         assertEquals("🍕", info.categories["5"]?.icon)
         assertEquals(emptyMap(), info.paymentmodes)
+        assertEquals(listOf("USD" to 0.92, "CHF" to 1.0, "Bad" to 0.0), info.currencies.map { it.name to it.exchangeRate })
     }
 
     @Test

@@ -45,6 +45,16 @@ data class ProjectInfoDto(
     val categories: Map<String, CategoryDto> = emptyMap(),
     @Serializable(with = CategoryMapSerializer::class)
     val paymentmodes: Map<String, CategoryDto> = emptyMap(),
+    /** Extra currencies bills can be entered in; amounts are always stored in [currencyName]. */
+    val currencies: List<CurrencyDto> = emptyList(),
+)
+
+@Serializable
+data class CurrencyDto(
+    val id: Long,
+    val name: String,
+    /** 1 unit of this currency in the main currency. */
+    @SerialName("exchange_rate") val exchangeRate: Double,
 )
 
 @Serializable

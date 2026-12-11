@@ -11,6 +11,7 @@ import de.flkaiser.cloudsplit.api.ProjectInfoDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
 import de.flkaiser.cloudsplit.domain.BillShare
+import de.flkaiser.cloudsplit.domain.Currency
 import de.flkaiser.cloudsplit.domain.MonthStat
 import de.flkaiser.cloudsplit.domain.Settlement
 import de.flkaiser.cloudsplit.domain.StatisticsCalculator
@@ -186,6 +187,8 @@ data class BillEditorData(
     val categories: List<CategoryOption>,
     /** Payer for a new bill: whoever paid the latest one. */
     val defaultPayerId: Long?,
+    /** Extra currencies a bill can be entered in, converted to [currencyName] on saving. */
+    val currencies: List<Currency> = emptyList(),
 )
 
 private object SyncState {
@@ -437,6 +440,8 @@ class ProjectRepository(
             accountName = project.account_name,
             members = members,
             categories = categories,
+            currencies = db.currencyQueries.selectByProject(projectId).executeAsList()
+                .map { Currency(it.name, it.exchange_rate) },
             defaultPayerId = db.billQueries.lastPayer(projectId).executeAsOneOrNull()
                 ?.takeIf { id -> members.any { it.id == id && it.activated } }
                 ?: members.firstOrNull { it.activated }?.id,
@@ -671,6 +676,13 @@ class ProjectRepository(
             db.categoryQueries.insertPaymentMode(
                 projectId, mode.id, mode.name.orEmpty(), mode.icon, mode.color, mode.order.toLong(),
             )
+        }
+        db.currencyQueries.deleteByProject(projectId)
+        for (currency in info.currencies) {
+            // A rate of 0 or less would make every amount 0 or negative; Cospend's UI doesn't allow it either.
+            if (currency.exchangeRate > 0.0 && currency.name.isNotBlank()) {
+                db.currencyQueries.insert(projectId, currency.id, currency.name, currency.exchangeRate)
+            }
         }
     }
 
