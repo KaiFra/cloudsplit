@@ -6,6 +6,7 @@ import de.flkaiser.cloudsplit.data.BillItem
 import de.flkaiser.cloudsplit.data.ProjectBalances
 import de.flkaiser.cloudsplit.data.ProjectDetails
 import de.flkaiser.cloudsplit.data.ProjectRepository
+import de.flkaiser.cloudsplit.data.ProjectStatistics
 import de.flkaiser.cloudsplit.domain.Transfer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +16,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
 
 data class SyncUiState(val refreshing: Boolean = false, val error: Throwable? = null, val left: Boolean = false)
 
@@ -28,6 +31,11 @@ class ProjectViewModel(private val projectId: Long, private val repository: Proj
 
     val balances: StateFlow<ProjectBalances?> = repository.observeBalances(projectId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    val statistics: StateFlow<ProjectStatistics?> = repository.observeStatistics(projectId) { seconds ->
+        val date = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault())
+        date.year * 100 + date.monthValue
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _sync = MutableStateFlow(SyncUiState())
     val sync: StateFlow<SyncUiState> = _sync.asStateFlow()

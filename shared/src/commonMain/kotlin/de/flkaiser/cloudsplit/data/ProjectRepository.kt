@@ -11,7 +11,10 @@ import de.flkaiser.cloudsplit.api.ProjectInfoDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
 import de.flkaiser.cloudsplit.domain.BillShare
+import de.flkaiser.cloudsplit.domain.MonthStat
 import de.flkaiser.cloudsplit.domain.Settlement
+import de.flkaiser.cloudsplit.domain.StatisticsCalculator
+import de.flkaiser.cloudsplit.domain.StatsBill
 import de.flkaiser.cloudsplit.domain.Transfer
 import de.flkaiser.cloudsplit.link.AccountProject
 import de.flkaiser.cloudsplit.link.NextcloudAccount
@@ -50,6 +53,30 @@ data class ProjectDetails(
     val lastSyncedAt: Long?,
     /** Share links below participant level can only view. */
     val canEdit: Boolean,
+    /** For sharing the project; null for projects joined with an account, which have no share token. */
+    val shareLink: ProjectLink?,
+)
+
+data class MemberStatistics(
+    val memberId: Long,
+    val name: String,
+    val color: String?,
+    val userId: String?,
+    val paidCents: Long,
+    /** The member's share of the bills. */
+    val spentCents: Long,
+)
+
+/** [name] null for bills without category. */
+data class CategoryStatistics(val name: String?, val icon: String?, val color: String?, val totalCents: Long)
+
+/** Spending of a project; reimbursements don't count. */
+data class ProjectStatistics(
+    val totalCents: Long,
+    val billCount: Int,
+    val members: List<MemberStatistics>,
+    val categories: List<CategoryStatistics>,
+    val months: List<MonthStat>,
 )
 
 /** A project found in a Nextcloud account. */
@@ -188,6 +215,7 @@ class ProjectRepository(
                 ProjectDetails(
                     it.id, it.name, it.currency_name, it.server_url, it.account_name, it.last_synced_at,
                     canEdit = it.access_level >= AccessLevel.PARTICIPANT,
+                    shareLink = if (it.account_name == null) ProjectLink(it.server_url, it.token, it.password) else null,
                 )
             }
         }
@@ -216,6 +244,41 @@ class ProjectRepository(
             .map { MemberBalance(it.id, it.name, it.color, it.user_id, it.activated, balances[it.id] ?: 0L) }
             .sortedByDescending { it.balanceCents }
         ProjectBalances(memberBalances, Settlement.optimal(balances))
+    }
+
+    /** [monthOf] maps a bill timestamp (Unix seconds) to `year * 100 + month` in the user's time zone. */
+    fun observeStatistics(projectId: Long, monthOf: (Long) -> Int): Flow<ProjectStatistics> = combine(
+        db.memberQueries.selectByProject(projectId).asFlow().mapToList(ioDispatcher),
+        db.categoryQueries.selectCategories(projectId).asFlow().mapToList(ioDispatcher),
+        db.billQueries.statsForProject(projectId).asFlow().mapToList(ioDispatcher),
+    ) { members, categories, rows ->
+        val bills = rows.groupBy { it.id }.values
+            .filter { it.first().category_id != REIMBURSEMENT_CATEGORY_ID }
+            .map { bill ->
+                val first = bill.first()
+                StatsBill(first.payer_id, first.amount, bill.map { it.member_id }, first.category_id, first.timestamp)
+            }
+        val stats = StatisticsCalculator.compute(members.associate { it.id to it.weight }, bills, monthOf)
+        val membersById = members.associateBy { it.id }
+        val categoriesById = categories.associateBy { it.remote_id }
+        ProjectStatistics(
+            totalCents = stats.totalCents,
+            billCount = stats.billCount,
+            members = stats.members
+                // Deactivated members without bills would only add empty rows.
+                .filter { membersById.getValue(it.memberId).activated || it.paidCents != 0L || it.spentCents != 0L }
+                .map {
+                    val member = membersById.getValue(it.memberId)
+                    MemberStatistics(member.id, member.name, member.color, member.user_id, it.paidCents, it.spentCents)
+                },
+            // A category deleted on the server counts as none.
+            categories = stats.categories.groupBy { stat -> stat.categoryId?.let { categoriesById[it] } }
+                .map { (category, group) ->
+                    CategoryStatistics(category?.name, category?.icon, category?.color, group.sumOf { it.totalCents })
+                }
+                .sortedByDescending { it.totalCents },
+            months = stats.months,
+        )
     }
 
     /** Fetches the project from the server and stores it locally. Returns the local project id. */

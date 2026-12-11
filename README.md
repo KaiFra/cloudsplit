@@ -13,7 +13,7 @@ Cloudsplit is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/mo
 built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
 It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
 
-> **Work in progress:** you can join projects with a share link or your Nextcloud account, add, edit and delete bills, settle up and get notified about new bills. See the roadmap below.
+> **Work in progress:** you can join projects with a share link or your Nextcloud account, add, edit and delete bills, settle up, see statistics, share projects and get notified about new bills. See the roadmap below.
 
 What makes it different from other shared budget managers?
 
@@ -26,9 +26,19 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * see all bills of a project and manage them, even offline: changes sync when you are back online
 * see who owes whom and get a settlement plan with as few transfers as possible
 * get notified about new bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
-* project statistics per member and category
+* project statistics per member, category and month
 * share projects as link or QR code
 * Material You: colors follow your wallpaper, with light and dark theme
+
+## :eyes: Screenshots
+
+| Projects | Bills | Balances | Settle up |
+|:---:|:---:|:---:|:---:|
+| <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_projects.png" width="200" alt="Projects"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_bills.png" width="200" alt="Bills"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_balances.png" width="200" alt="Balances"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4_settle_up.png" width="200" alt="Settle up"/> |
+
+| Statistics | Share project | Edit bill | Dark theme |
+|:---:|:---:|:---:|:---:|
+| <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_statistics.png" width="200" alt="Statistics"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_share.png" width="200" alt="Share project"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_edit_bill.png" width="200" alt="Edit bill"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_bills_dark.png" width="200" alt="Dark theme"/> |
 
 ## :construction: Roadmap
 
@@ -40,15 +50,9 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Sync in the background and notify about new bills
 - [ ] Join via QR code
 - [ ] Notifications when others change or delete bills
-- [ ] Statistics, sharing projects
+- [x] Statistics, sharing projects
 - [ ] Nextcloud account login without the Nextcloud app (Login Flow v2)
 - [ ] Polish, translations, F-Droid metadata
-
-## :eyes: Screenshots
-
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1_projects_light.png" width="300" alt="Projects screen, light theme"/>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2_projects_dark.png" width="300" alt="Projects screen, dark theme"/>
-<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3_join_project.png" width="300" alt="Join project with a share link"/>
 
 ## :link: Requirements
 

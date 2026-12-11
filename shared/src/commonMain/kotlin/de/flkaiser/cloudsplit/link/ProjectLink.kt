@@ -4,6 +4,7 @@ import io.ktor.http.URLBuilder
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
+import io.ktor.http.encodeURLPathPart
 import io.ktor.http.encodedPath
 import io.ktor.http.isSecure
 
@@ -17,6 +18,21 @@ import io.ktor.http.isSecure
 data class ProjectLink(override val serverUrl: String, val projectId: String, val password: String) : ProjectAccess {
 
     val isSecure: Boolean get() = Url(serverUrl).protocol.isSecure()
+
+    /**
+     * `cospend://` link with share token and password, like the QR code in Cospend's share dialog.
+     * Opens in Cloudsplit and MoneyBuster.
+     */
+    fun toAppLink(): String {
+        val url = Url(serverUrl)
+        val scheme = if (url.protocol == URLProtocol.HTTPS) "cospend" else "cospend+http"
+        val port = url.specifiedPort.takeIf { it != 0 && it != url.protocol.defaultPort }?.let { ":$it" }.orEmpty()
+        val path = url.encodedPath.trimEnd('/')
+        return "$scheme://${url.host}$port$path/${projectId.encodeURLPathPart()}/${password.encodeURLPathPart()}"
+    }
+
+    /** Cospend's web share link. Opens the project in a browser; doesn't contain the password. */
+    fun toWebLink(): String = "$serverUrl$COSPEND_PATH/s/${projectId.encodeURLPathPart()}"
 
     companion object {
         private const val COSPEND_PATH = "/index.php/apps/cospend"

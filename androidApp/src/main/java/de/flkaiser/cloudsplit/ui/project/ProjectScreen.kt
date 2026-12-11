@@ -1,5 +1,6 @@
 package de.flkaiser.cloudsplit.ui.project
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -8,12 +9,14 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -54,18 +58,22 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.data.BillItem
 import de.flkaiser.cloudsplit.data.MemberBalance
 import de.flkaiser.cloudsplit.data.ProjectBalances
+import de.flkaiser.cloudsplit.data.ProjectDetails
+import de.flkaiser.cloudsplit.data.ProjectStatistics
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.LocalAvatarSource
 import de.flkaiser.cloudsplit.nextcloud.AvatarSource
@@ -73,7 +81,6 @@ import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, onOpenBill: (billId: Long) -> Unit) {
     val container = appContainer()
@@ -81,13 +88,14 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
     val project by viewModel.project.collectAsStateWithLifecycle()
     val bills by viewModel.bills.collectAsStateWithLifecycle()
     val balances by viewModel.balances.collectAsStateWithLifecycle()
+    val statistics by viewModel.statistics.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-    var menuOpen by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
     var settling by rememberSaveable { mutableStateOf(false) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
     LaunchedEffect(sync.left) { if (sync.left) onBack() }
@@ -102,88 +110,23 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
     }
 
     CompositionLocalProvider(LocalAvatarSource provides project?.let { AvatarSource(it.serverUrl, it.accountName) }) {
-        Scaffold(
-            topBar = {
-                Column {
-                    TopAppBar(
-                        title = {
-                            Column {
-                                Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                project?.lastSyncedAt?.let {
-                                    Text(
-                                        stringResource(R.string.project_synced, Format.relativeTime(it)),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        },
-                        navigationIcon = {
-                            IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
-                            }
-                        },
-                        actions = {
-                            IconButton(onClick = { menuOpen = true }) {
-                                Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
-                            }
-                            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_refresh)) },
-                                    leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
-                                    onClick = { menuOpen = false; viewModel.refresh() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.action_leave_project)) },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
-                                    onClick = { menuOpen = false; confirmLeave = true },
-                                )
-                            }
-                        },
-                    )
-                    PrimaryTabRow(selectedTabIndex = selectedTab) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            text = { Text(stringResource(R.string.tab_bills)) },
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text(stringResource(R.string.tab_balances)) },
-                        )
-                    }
-                }
-            },
-            snackbarHost = { SnackbarHost(snackbarHostState) },
-            floatingActionButton = {
-                if (selectedTab == 0 && project?.canEdit == true) {
-                    ExtendedFloatingActionButton(
-                        onClick = onAddBill,
-                        icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                        text = { Text(stringResource(R.string.action_add_bill)) },
-                    )
-                }
-                if (selectedTab == 1 && balances?.members?.isNotEmpty() == true) {
-                    ExtendedFloatingActionButton(
-                        onClick = { settling = true },
-                        icon = { Icon(Icons.Outlined.Handshake, contentDescription = null) },
-                        text = { Text(stringResource(R.string.action_settle)) },
-                    )
-                }
-            },
-        ) { padding ->
-            PullToRefreshBox(
-                isRefreshing = sync.refreshing,
-                onRefresh = viewModel::refresh,
-                modifier = Modifier.fillMaxSize().padding(padding),
-            ) {
-                when (selectedTab) {
-                    0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
-                    else -> BalancesTab(balances, currency)
-                }
-            }
-        }
+        ProjectContent(
+            project = project,
+            bills = bills,
+            balances = balances,
+            statistics = statistics,
+            refreshing = sync.refreshing,
+            selectedTab = selectedTab,
+            onSelectTab = { selectedTab = it },
+            snackbarHostState = snackbarHostState,
+            onBack = onBack,
+            onRefresh = viewModel::refresh,
+            onAddBill = onAddBill,
+            onOpenBill = onOpenBill,
+            onSettle = { settling = true },
+            onShare = { sharing = true },
+            onLeave = { confirmLeave = true },
+        )
 
         val currentBalances = balances
         if (settling && currentBalances != null) {
@@ -196,6 +139,11 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
                 onRecord = { viewModel.recordSettlement(it, settlementWhat) },
                 onDismiss = { settling = false },
             )
+        }
+
+        val shareLink = project?.shareLink
+        if (sharing && shareLink != null) {
+            ShareProjectSheet(project?.name.orEmpty(), shareLink, onDismiss = { sharing = false })
         }
 
         if (confirmLeave) {
@@ -213,6 +161,125 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
                     TextButton(onClick = { confirmLeave = false }) { Text(stringResource(R.string.action_cancel)) }
                 },
             )
+        }
+    }
+}
+
+/** The project screen without its view model, also used for the README screenshots. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun ProjectContent(
+    project: ProjectDetails?,
+    bills: List<BillItem>?,
+    balances: ProjectBalances?,
+    statistics: ProjectStatistics?,
+    refreshing: Boolean,
+    selectedTab: Int,
+    onSelectTab: (Int) -> Unit,
+    snackbarHostState: SnackbarHostState,
+    onBack: () -> Unit,
+    onRefresh: () -> Unit,
+    onAddBill: () -> Unit,
+    onOpenBill: (billId: Long) -> Unit,
+    onSettle: () -> Unit,
+    onShare: () -> Unit,
+    onLeave: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    val currency = project?.currencyName.orEmpty()
+    Scaffold(
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            project?.lastSyncedAt?.let {
+                                Text(
+                                    stringResource(R.string.project_synced, Format.relativeTime(it)),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { menuOpen = true }) {
+                            Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
+                        }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_refresh)) },
+                                leadingIcon = { Icon(Icons.Outlined.Refresh, contentDescription = null) },
+                                onClick = { menuOpen = false; onRefresh() },
+                            )
+                            if (project?.shareLink != null) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_share_project)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Share, contentDescription = null) },
+                                    onClick = { menuOpen = false; onShare() },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_leave_project)) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },
+                                onClick = { menuOpen = false; onLeave() },
+                            )
+                        }
+                    },
+                )
+                PrimaryTabRow(selectedTabIndex = selectedTab) {
+                    Tab(
+                        selected = selectedTab == 0,
+                        onClick = { onSelectTab(0) },
+                        text = { Text(stringResource(R.string.tab_bills)) },
+                    )
+                    Tab(
+                        selected = selectedTab == 1,
+                        onClick = { onSelectTab(1) },
+                        text = { Text(stringResource(R.string.tab_balances)) },
+                    )
+                    Tab(
+                        selected = selectedTab == 2,
+                        onClick = { onSelectTab(2) },
+                        text = { Text(stringResource(R.string.tab_statistics)) },
+                    )
+                }
+            }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            if (selectedTab == 0 && project?.canEdit == true) {
+                ExtendedFloatingActionButton(
+                    onClick = onAddBill,
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.action_add_bill)) },
+                )
+            }
+            if (selectedTab == 1 && balances?.members?.isNotEmpty() == true) {
+                ExtendedFloatingActionButton(
+                    onClick = onSettle,
+                    icon = { Icon(Icons.Outlined.Handshake, contentDescription = null) },
+                    text = { Text(stringResource(R.string.action_settle)) },
+                )
+            }
+        },
+    ) { padding ->
+        PullToRefreshBox(
+            isRefreshing = refreshing,
+            onRefresh = onRefresh,
+            modifier = Modifier.fillMaxSize().padding(padding),
+        ) {
+            when (selectedTab) {
+                0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
+                1 -> BalancesTab(balances, currency)
+                else -> StatisticsTab(statistics, currency)
+            }
         }
     }
 }
@@ -241,13 +308,7 @@ private fun BillsTab(bills: List<BillItem>?, currency: String, onOpenBill: ((Lon
 private fun BillRow(bill: BillItem, currency: String, onOpen: ((Long) -> Unit)?) {
     ListItem(
         modifier = if (onOpen != null) Modifier.clickable { onOpen(bill.id) } else Modifier,
-        leadingContent = {
-            Avatar(
-                bill.payerName, bill.payerColor,
-                emoji = bill.categoryIcon?.takeIf { it.isNotBlank() },
-                userId = bill.payerUserId,
-            )
-        },
+        leadingContent = { PayerAvatar(bill) },
         headlineContent = { Text(bill.what, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         supportingContent = {
             Text(
@@ -271,6 +332,31 @@ private fun BillRow(bill: BillItem, currency: String, onOpen: ((Long) -> Unit)?)
             }
         },
     )
+}
+
+/** Who paid, with the category as a small badge. */
+@Composable
+private fun PayerAvatar(bill: BillItem) {
+    Box {
+        Avatar(bill.payerName, bill.payerColor, userId = bill.payerUserId)
+        val icon = bill.categoryIcon?.takeIf { it.isNotBlank() }
+        if (icon != null) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 4.dp, y = 4.dp)
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(2.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.secondaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(icon, fontSize = 11.sp)
+            }
+        }
+    }
 }
 
 @Composable
@@ -324,7 +410,7 @@ private fun BalanceRow(member: MemberBalance, currency: String) {
 }
 
 @Composable
-private fun SectionTitle(text: String) {
+internal fun SectionTitle(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.titleSmall,
@@ -335,7 +421,7 @@ private fun SectionTitle(text: String) {
 
 /** Scrollable so pull-to-refresh also works on empty screens. */
 @Composable
-private fun EmptyState(icon: ImageVector, text: String) {
+internal fun EmptyState(icon: ImageVector, text: String) {
     Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Column(
             Modifier.fillMaxWidth().padding(top = 96.dp, start = 32.dp, end = 32.dp),

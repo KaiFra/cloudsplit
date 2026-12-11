@@ -8,6 +8,11 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Statistics tab: total spending, each member's share and payments, spending per category and per month. Reimbursements don't count
+- Share a project from its menu: QR code for the phone camera and the web link for other apps
+
 ## [0.3.0] - 2026-12-10
 
 ### Added

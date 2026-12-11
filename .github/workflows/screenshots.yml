@@ -1,0 +1,75 @@
+name: Screenshots
+
+# Renders the README and store screenshots (ScreenshotTest) and commits them to the branch.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - androidApp/src/test/java/de/flkaiser/cloudsplit/ScreenshotTest.kt
+      - androidApp/src/main/java/de/flkaiser/cloudsplit/ui/**
+      - .github/workflows/screenshots.yml
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Render screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Starts from an empty folder, so renamed or removed screenshots don't linger.
+      - name: Render
+        run: rm -f fastlane/metadata/android/en-US/images/phoneScreenshots/*.png && ./gradlew :androidApp:testDebugUnitTest --tests '*ScreenshotTest*' 2>&1 | tee gradle.log; exit ${PIPESTATUS[0]}
+
+      - name: Annotate failures
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, os, xml.etree.ElementTree as ET
+          if os.path.exists("gradle.log"):
+              lines = open("gradle.log", errors="replace").read().splitlines()
+              for line in lines:
+                  if line.startswith("e: "):
+                      print("::error title=Compile error::" + line[3:].strip().replace("%", "%25"))
+              for i, line in enumerate(lines):
+                  if line.startswith("* What went wrong:"):
+                      block = []
+                      for detail in lines[i + 1:i + 40]:
+                          if detail.startswith("* Try:"):
+                              break
+                          block.append(detail.replace("%", "%25"))
+                      print("::error title=Gradle::" + "%0A".join(block).strip()[:3000])
+          for path in glob.glob("androidApp/build/test-results/**/*.xml", recursive=True):
+              for case in ET.parse(path).getroot().iter("testcase"):
+                  for failure in list(case.iter("failure")) + list(case.iter("error")):
+                      text = (failure.get("message") or "") + "%0A" + (failure.text or "")
+                      text = text.strip().replace("%", "%25").replace("\r", "").replace("\n", "%0A")[:3000]
+                      print(f"::error title={case.get('name')}::{text}")
+          PY
+
+      - name: Commit screenshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A fastlane/metadata/android/en-US/images/phoneScreenshots
+          if git diff --cached --quiet; then
+            echo "Screenshots unchanged"
+          else
+            git commit -m "Update screenshots"
+            git push
+          fi

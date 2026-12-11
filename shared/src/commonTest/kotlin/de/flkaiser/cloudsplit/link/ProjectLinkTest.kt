@@ -99,4 +99,23 @@ class ProjectLinkTest {
         assertNull(ProjectLink.manual("cloud.example.com", " ", "pw"))
         assertNull(ProjectLink.manual("cloud.example.com", "not a token", "pw"))
     }
+
+    @Test
+    fun buildsAppLinkThatParsesBack() {
+        val links = listOf(
+            ProjectLink("https://cloud.example.com", "trip", "secret"),
+            ProjectLink("https://example.com:8443/nc", "trip", "p@ss word/?#"),
+            ProjectLink("http://192.168.1.5", "trip", ""),
+        )
+        for (link in links) assertEquals(link, ProjectLink.parse(link.toAppLink()), link.toAppLink())
+        assertEquals("cospend://cloud.example.com/trip/secret", links[0].toAppLink())
+        assertEquals("cospend+http://192.168.1.5/trip/", links[2].toAppLink())
+    }
+
+    @Test
+    fun buildsWebLinkWithoutPassword() {
+        val link = ProjectLink("https://example.com/nc", "trip", "secret")
+        assertEquals("https://example.com/nc/index.php/apps/cospend/s/trip", link.toWebLink())
+        assertEquals(link.copy(password = ""), ProjectLink.parse(link.toWebLink()))
+    }
 }
