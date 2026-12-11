@@ -60,7 +60,10 @@ SELECT
     m.color AS payer_color,
     m.user_id AS payer_user_id,
     c.icon AS category_icon,
-    (SELECT COUNT(*) FROM bill_ower o WHERE o.bill_id = b.id) AS ower_count
+    (SELECT COUNT(*) FROM bill_ower o WHERE o.bill_id = b.id) AS ower_count,
+    b.payer_id,
+    b.comment,
+    c.name AS category_name
 FROM bill b
 JOIN member m ON m.id = b.payer_id
 LEFT JOIN category c ON c.project_id = b.project_id AND c.remote_id = b.category_id

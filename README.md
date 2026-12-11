@@ -24,6 +24,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * join Cospend projects with a share link, a QR code or your Nextcloud account, which finds all your projects: log in in the browser or use the account of the Nextcloud app
 * profile pictures of members with a Nextcloud account
 * see all bills of a project and manage them, even offline: changes sync when you are back online
+* search bills and filter them by payer, category and date
 * see who owes whom and get a settlement plan with as few transfers as possible
 * get notified about new bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
 * project statistics per member, category and month
@@ -52,6 +53,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [ ] Notifications when others change or delete bills
 - [x] Statistics, sharing projects
 - [x] Nextcloud account login without the Nextcloud app (Login Flow v2)
+- [x] Search and filter bills
 - [ ] Polish, translations, F-Droid metadata
 
 ## :link: Requirements

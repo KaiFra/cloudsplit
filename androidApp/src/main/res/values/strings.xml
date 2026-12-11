@@ -81,6 +81,19 @@
     <string name="tab_balances">Balances</string>
     <string name="tab_statistics">Statistics</string>
     <string name="bills_empty">No bills yet</string>
+    <string name="action_search_bills">Search bills</string>
+    <string name="action_close_search">Close search</string>
+    <string name="bills_search_hint">Search bills</string>
+    <string name="bills_no_match">No bills match the search</string>
+    <plurals name="bills_found">
+        <item quantity="one">%1$d bill · %2$s</item>
+        <item quantity="other">%1$d bills · %2$s</item>
+    </plurals>
+    <string name="filter_payer">Paid by</string>
+    <string name="filter_category">Category</string>
+    <string name="filter_date">Date</string>
+    <!-- First chosen option and how many more, e.g. "Anna +2" -->
+    <string name="filter_more">%1$s +%2$d</string>
     <string name="bill_paid_by">%1$s · %2$s</string>
     <plurals name="bill_owers">
         <item quantity="one">for %d person</item>

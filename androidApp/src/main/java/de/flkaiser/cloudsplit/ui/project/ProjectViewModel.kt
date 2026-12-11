@@ -2,6 +2,7 @@ package de.flkaiser.cloudsplit.ui.project
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import de.flkaiser.cloudsplit.data.BillFilter
 import de.flkaiser.cloudsplit.data.BillItem
 import de.flkaiser.cloudsplit.data.ProjectBalances
 import de.flkaiser.cloudsplit.data.ProjectDetails
@@ -36,6 +37,15 @@ class ProjectViewModel(private val projectId: Long, private val repository: Proj
         val date = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault())
         date.year * 100 + date.monthValue
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val _billFilter = MutableStateFlow<BillFilter?>(null)
+
+    /** Search and filters of the bill list; null while the search is closed. */
+    val billFilter: StateFlow<BillFilter?> = _billFilter.asStateFlow()
+
+    fun setBillFilter(filter: BillFilter?) {
+        _billFilter.value = filter
+    }
 
     private val _sync = MutableStateFlow(SyncUiState())
     val sync: StateFlow<SyncUiState> = _sync.asStateFlow()

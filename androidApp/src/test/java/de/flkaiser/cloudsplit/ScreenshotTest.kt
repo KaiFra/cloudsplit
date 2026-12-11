@@ -246,6 +246,10 @@ private object Sample {
             payerUserId = null,
             owerCount = bill.owerIds.size.toLong(),
             pending = false,
+            payerId = payer.id,
+            categoryId = bill.categoryId,
+            categoryName = categoriesById.getValue(bill.categoryId).name,
+            comment = "",
         )
     }
 
