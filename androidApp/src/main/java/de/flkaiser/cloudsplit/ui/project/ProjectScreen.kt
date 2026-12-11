@@ -1,5 +1,6 @@
 package de.flkaiser.cloudsplit.ui.project
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.AlertDialog
@@ -53,6 +56,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.data.BillFilter
 import de.flkaiser.cloudsplit.data.BillItem
 import de.flkaiser.cloudsplit.data.MemberBalance
 import de.flkaiser.cloudsplit.data.ProjectBalances
@@ -80,6 +86,7 @@ import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
+import kotlinx.coroutines.flow.drop
 
 @Composable
 fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, onOpenBill: (billId: Long) -> Unit) {
@@ -90,6 +97,7 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
     val balances by viewModel.balances.collectAsStateWithLifecycle()
     val statistics by viewModel.statistics.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
+    val billFilter by viewModel.billFilter.collectAsStateWithLifecycle()
 
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
@@ -126,6 +134,8 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
             onSettle = { settling = true },
             onShare = { sharing = true },
             onLeave = { confirmLeave = true },
+            billFilter = billFilter,
+            onBillFilterChange = viewModel::setBillFilter,
         )
 
         val currentBalances = balances
@@ -184,8 +194,11 @@ internal fun ProjectContent(
     onSettle: () -> Unit,
     onShare: () -> Unit,
     onLeave: () -> Unit,
+    billFilter: BillFilter? = null,
+    onBillFilterChange: (BillFilter?) -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
+    BackHandler(enabled = selectedTab == 0 && billFilter != null) { onBillFilterChange(null) }
     val currency = project?.currencyName.orEmpty()
     Scaffold(
         topBar = {
@@ -209,6 +222,11 @@ internal fun ProjectContent(
                         }
                     },
                     actions = {
+                        if (selectedTab == 0 && billFilter == null && !bills.isNullOrEmpty()) {
+                            IconButton(onClick = { onBillFilterChange(BillFilter()) }) {
+                                Icon(Icons.Outlined.Search, stringResource(R.string.action_search_bills))
+                            }
+                        }
                         IconButton(onClick = { menuOpen = true }) {
                             Icon(Icons.Filled.MoreVert, stringResource(R.string.action_more))
                         }
@@ -276,7 +294,7 @@ internal fun ProjectContent(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when (selectedTab) {
-                0 -> BillsTab(bills, currency, onOpenBill.takeIf { project?.canEdit == true })
+                0 -> BillsTab(bills, billFilter, onBillFilterChange, currency, onOpenBill.takeIf { project?.canEdit == true })
                 1 -> BalancesTab(balances, currency)
                 else -> StatisticsTab(statistics, currency)
             }
@@ -285,22 +303,46 @@ internal fun ProjectContent(
 }
 
 @Composable
-private fun BillsTab(bills: List<BillItem>?, currency: String, onOpenBill: ((Long) -> Unit)?) {
+private fun BillsTab(
+    bills: List<BillItem>?,
+    filter: BillFilter?,
+    onFilterChange: (BillFilter?) -> Unit,
+    currency: String,
+    onOpenBill: ((Long) -> Unit)?,
+) {
     when {
         bills == null -> Unit
         bills.isEmpty() -> EmptyState(Icons.AutoMirrored.Outlined.ReceiptLong, stringResource(R.string.bills_empty))
-        else -> {
-            val listState = rememberLazyListState()
-            // Keyed lists stay on the previous first item, which would hide a bill added at the top.
-            val firstId = bills.first().id
-            LaunchedEffect(firstId) {
-                if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
-            }
-            // Bottom padding keeps the last bill clear of the FAB.
-            LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(top = 8.dp, bottom = 96.dp)) {
-                items(bills, key = { it.id }) { bill -> BillRow(bill, currency, onOpenBill) }
+        else -> Column(Modifier.fillMaxSize()) {
+            val shown = remember(bills, filter) { filter?.apply(bills) ?: bills }
+            if (filter != null) BillFilterBar(bills, shown, filter, currency, onFilterChange)
+            Box(Modifier.weight(1f)) {
+                if (shown.isEmpty()) {
+                    EmptyState(Icons.Outlined.SearchOff, stringResource(R.string.bills_no_match))
+                } else {
+                    BillList(shown, filter, currency, onOpenBill)
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun BillList(bills: List<BillItem>, filter: BillFilter?, currency: String, onOpenBill: ((Long) -> Unit)?) {
+    val listState = rememberLazyListState()
+    // Keyed lists stay on the previous first item, which would hide a bill added at the top.
+    val firstId = bills.first().id
+    LaunchedEffect(firstId) {
+        if (listState.firstVisibleItemIndex <= 1) listState.animateScrollToItem(0)
+    }
+    // A changed search starts at the top; drop(1) keeps the position when coming back from a bill.
+    val currentFilter by rememberUpdatedState(filter)
+    LaunchedEffect(listState) {
+        snapshotFlow { currentFilter }.drop(1).collect { listState.scrollToItem(0) }
+    }
+    // Bottom padding keeps the last bill clear of the FAB.
+    LazyColumn(Modifier.fillMaxSize(), listState, PaddingValues(top = 8.dp, bottom = 96.dp)) {
+        items(bills, key = { it.id }) { bill -> BillRow(bill, currency, onOpenBill) }
     }
 }
 
