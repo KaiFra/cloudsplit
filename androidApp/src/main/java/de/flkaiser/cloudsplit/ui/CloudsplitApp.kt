@@ -22,6 +22,7 @@ import de.flkaiser.cloudsplit.ui.about.AboutScreen
 import de.flkaiser.cloudsplit.ui.account.AccountProjectsScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
+import de.flkaiser.cloudsplit.ui.login.NextcloudLoginScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
 import de.flkaiser.cloudsplit.ui.settings.SettingsScreen
@@ -48,7 +49,10 @@ object SettingsRoute
 @Serializable
 data class EditBillRoute(val projectId: Long, val billId: Long? = null)
 
-/** @param accountName name of a Nextcloud app account, see NextcloudAccount. */
+@Serializable
+object NextcloudLoginRoute
+
+/** @param accountName name of a logged-in or Nextcloud app account, see NextcloudAccount. */
 @Serializable
 data class AccountProjectsRoute(val accountName: String)
 
@@ -101,6 +105,18 @@ fun CloudsplitApp(
                     }
                 },
                 onAccountChosen = { navController.navigate(AccountProjectsRoute(it)) },
+                onLogin = { navController.navigate(NextcloudLoginRoute) },
+            )
+        }
+        composable<NextcloudLoginRoute> {
+            NextcloudLoginScreen(
+                onBack = { navController.popBackStack() },
+                onLoggedIn = { accountName ->
+                    // Back from the projects goes to the join screen, not to the login.
+                    navController.navigate(AccountProjectsRoute(accountName)) {
+                        popUpTo<NextcloudLoginRoute> { inclusive = true }
+                    }
+                },
             )
         }
         composable<ProjectRoute> { entry ->

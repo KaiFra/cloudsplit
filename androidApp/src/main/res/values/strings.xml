@@ -14,7 +14,7 @@
     <string name="action_hide_password">Hide password</string>
 
     <string name="join_title">Join project</string>
-    <string name="join_mode_link">Share link</string>
+    <string name="join_mode_link">Paste link</string>
     <string name="join_mode_manual">Enter manually</string>
     <string name="join_link_hint">Paste the share link of a Cospend project. You find it in Cospend under the project\'s sharing settings.</string>
     <string name="join_link_label">Share link</string>
@@ -32,10 +32,14 @@
     <string name="join_joining">Connecting…</string>
     <string name="join_already_joined">You already joined this project</string>
     <string name="join_account_title">Nextcloud account</string>
-    <string name="join_account_text">Use an account of the Nextcloud app on this phone to see all your Cospend projects, no share link needed.</string>
-    <string name="action_choose_account">Choose account</string>
-    <string name="action_other_account">Other account</string>
-    <string name="join_or_link">Or join with a share link</string>
+    <string name="join_account_text">See all Cospend projects of your Nextcloud account and join them, no share link needed.</string>
+    <string name="join_account_logged_in">Logged in</string>
+    <string name="join_account_app">Nextcloud app</string>
+    <string name="join_log_in">Log in to Nextcloud</string>
+    <string name="join_log_in_text">Enter your server address and log in in the browser</string>
+    <string name="join_use_app">Use the Nextcloud app</string>
+    <string name="join_use_app_text">Choose an account the Nextcloud app on this phone is signed in to</string>
+    <string name="join_or_link">Share link</string>
 
     <string name="account_projects_title">Cospend projects</string>
     <string name="account_projects_empty_title">No projects yet</string>
@@ -43,6 +47,10 @@
     <string name="account_projects_failed">Couldn’t load the projects</string>
     <string name="account_project_archived">Archived</string>
     <string name="account_unavailable_title">Account not available</string>
+    <string name="account_unavailable_login">Cloudsplit’s login to this account is no longer valid, for example because it was revoked in Nextcloud’s security settings. Log in again.</string>
+    <string name="account_unavailable_app">The Nextcloud app couldn’t be used for this account. Check that it is installed and signed in, then choose the account again.</string>
+    <string name="account_projects_no_cospend">This account can’t use Cospend. Check that Cospend is installed on the server and enabled for you.</string>
+    <string name="action_choose_account">Choose account</string>
     <string name="action_join_all">Join all</string>
     <string name="action_open">Open</string>
     <string name="action_retry">Try again</string>
@@ -196,6 +204,21 @@
     <string name="error_invalid_response">The server\'s answer doesn\'t come from Cospend. Check the server address.</string>
     <string name="error_server">The server reported an error.</string>
     <string name="error_nextcloud_app_missing">Install the Nextcloud app and sign in there to use your Nextcloud account.</string>
-    <string name="error_account_unavailable">The Nextcloud account isn’t available. Check that the Nextcloud app is installed and signed in, then choose the account again.</string>
+    <string name="error_account_unavailable">The Nextcloud account isn’t available. Log in again, or check that the Nextcloud app is installed and signed in and choose the account again.</string>
     <string name="error_rejected">Cospend didn\'t accept a change. It stays on this device until it can be synced.</string>
+
+    <!-- Login with Nextcloud's Login Flow v2 -->
+    <string name="login_title">Log in to Nextcloud</string>
+    <string name="login_text">Enter the address of your Nextcloud. You log in on its own page in the browser, two-factor authentication included.</string>
+    <string name="login_privacy">Cloudsplit never sees your password. Nextcloud creates an app password for it, which you can revoke anytime under Settings → Security.</string>
+    <string name="action_continue_in_browser">Continue in browser</string>
+    <string name="login_waiting_title">Log in in the browser</string>
+    <string name="login_waiting_text">Log in and allow Cloudsplit access, then come back here. Cloudsplit continues on its own.</string>
+    <string name="action_open_login_page">Open login page again</string>
+    <string name="login_no_browser">No browser found to open the login page.</string>
+    <string name="login_no_nextcloud">No Nextcloud found at this address. Check the server address.</string>
+    <string name="login_timed_out">The login took too long. Start again.</string>
+    <string name="action_log_out">Log out</string>
+    <string name="log_out_title">Log out?</string>
+    <string name="log_out_text">Cloudsplit forgets the login of %1$s and revokes its app password. Projects joined with it stay on this device, but don’t sync until you log in again.</string>
 </resources>

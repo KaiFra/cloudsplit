@@ -8,6 +8,20 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Log in to Nextcloud without the Nextcloud app: enter the server address, log in in the browser (two-factor authentication included) and see all your Cospend projects. Cloudsplit gets its own app password, stored encrypted on the device, and never sees your password
+- Log out of such an account in its project list; this also revokes the app password on the server
+
+### Changed
+
+- Clearer join screen: accounts used before and the ways to add one form a single list, with profile pictures and whether the account is logged in here or comes from the Nextcloud app; the Join button sits below the share link
+- When the projects of a Nextcloud account can't be loaded, the screen explains why and what to do, instead of a message at the bottom that disappears
+
+### Fixed
+
+- Choosing an account of the Nextcloud app again no longer fails with "The Nextcloud account isn't available" until the app is restarted
+
 ## [0.4.0] - 2026-12-11
 
 ### Added
