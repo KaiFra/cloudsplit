@@ -198,7 +198,7 @@
     <string name="members_info_read_only">Only maintainers of the project can change its members.</string>
     <string name="members_empty">No members yet</string>
     <string name="member_weight">Weight %1$s</string>
-    <string name="member_deactivated">Deactivated</string>
+    <string name="member_state_deactivated">Deactivated</string>
     <string name="add_member_title">Add member</string>
     <string name="edit_member_title">Edit member</string>
     <string name="member_name_label">Name</string>
