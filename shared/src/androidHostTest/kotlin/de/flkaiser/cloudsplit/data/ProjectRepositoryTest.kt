@@ -514,4 +514,11 @@ class ProjectRepositoryTest {
 
         assertEquals(setOf("Alice", "Bob", "Carol"), members(id).keys)
     }
+
+    @Test
+    fun projectIdsAreMadeFromTheName() {
+        assertEquals("ski-trip-2027", projectIdFor("  Ski trip 2027! "))
+        assertEquals("cafe-muenchen", projectIdFor("Café München"))
+        assertEquals("project", projectIdFor("🎉"))
+    }
 }

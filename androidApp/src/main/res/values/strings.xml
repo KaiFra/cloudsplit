@@ -191,6 +191,13 @@
     <string name="about_credits">Based on MoneyBuster</string>
     <string name="about_credits_text">by Julien Veyssier and contributors</string>
 
+    <string name="action_new_project">New project</string>
+    <string name="action_create">Create</string>
+    <string name="create_project_title">New project</string>
+    <string name="create_project_name">Name</string>
+    <string name="create_project_add_me">Add me (%1$s) as a member</string>
+    <string name="create_project_info">The project is created in this Nextcloud account. You can add the others as members next and share it with them.</string>
+
     <string name="action_members">Members</string>
     <string name="action_add_member">Add member</string>
     <string name="members_title">Members</string>

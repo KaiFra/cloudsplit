@@ -226,6 +226,28 @@ data class MemberDraft(
     val color: String? = null,
 )
 
+private val TRANSLITERATIONS: Map<Char, String> = buildMap {
+    put('ä', "ae"); put('ö', "oe"); put('ü', "ue"); put('ß', "ss"); put('æ', "ae"); put('ø', "o"); put('å', "a")
+    "àáâãāăą".forEach { put(it, "a") }
+    "çćč".forEach { put(it, "c") }
+    "èéêëēėęě".forEach { put(it, "e") }
+    "ìíîïī".forEach { put(it, "i") }
+    "ñńň".forEach { put(it, "n") }
+    "òóôõō".forEach { put(it, "o") }
+    "ùúûū".forEach { put(it, "u") }
+    "śšş".forEach { put(it, "s") }
+    "źżž".forEach { put(it, "z") }
+}
+
+/** A project ID like Cospend's web interface makes them: the name in lowercase, with dashes. */
+internal fun projectIdFor(name: String): String =
+    name.trim().lowercase()
+        .map { TRANSLITERATIONS[it] ?: it.toString() }.joinToString("")
+        .replace(Regex("[^a-z0-9]+"), "-")
+        .trim('-')
+        .take(40)
+        .ifEmpty { "project" }
+
 /** Cospend's built-in category for paying debts back; it doesn't count as spending. */
 const val REIMBURSEMENT_CATEGORY_ID = -11L
 const val REIMBURSEMENT_ICON = "💰"
@@ -478,6 +500,18 @@ class ProjectRepository(
             )
         }.sortedWith(compareBy({ it.archived }, { it.name.lowercase() }))
     }
+
+    /**
+     * Creates a project in the [account] and joins it. With [ownMember], the account's user is added
+     * as a member with that name right away. Returns the local project id.
+     */
+    suspend fun createProject(account: NextcloudAccount, name: String, ownMember: MemberPayload? = null): Long =
+        withContext(ioDispatcher) {
+            val info = api.createProject(account, projectIdFor(name), name.trim())
+            val access = AccountProject(account, info.id)
+            ownMember?.let { api.createMember(access, it) }
+            join(access)
+        }
 
     /** Accounts that projects on this device were joined with, to offer them again. */
     fun observeAccounts(): Flow<List<NextcloudAccount>> =

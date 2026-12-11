@@ -151,6 +151,16 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         send(HttpMethod.Delete, access, listOf("members", memberId.toString()), JsonElement.serializer())
     }
 
+    /**
+     * Creates a project owned by the [account] and returns it. Cospend takes the next free ID if
+     * [id] is taken, so use the returned one.
+     */
+    suspend fun createProject(account: NextcloudAccount, id: String, name: String): ProjectInfoDto {
+        val body = json.encodeToString(CreateProjectPayload.serializer(), CreateProjectPayload(id, name))
+        val response = accountRequest(account, HttpMethod.Post, OCS_API + "projects", emptyList(), body)
+        return parse(response, ProjectInfoDto.serializer())
+    }
+
     /** All projects the account owns or that are shared with it. */
     suspend fun listProjects(account: NextcloudAccount): List<ProjectInfoDto> {
         val response = accountRequest(account, HttpMethod.Get, OCS_API + "projects", emptyList(), null)

@@ -3,6 +3,7 @@ package de.flkaiser.cloudsplit.ui.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.flkaiser.cloudsplit.api.CospendException
+import de.flkaiser.cloudsplit.api.MemberPayload
 import de.flkaiser.cloudsplit.api.NextcloudLogin
 import de.flkaiser.cloudsplit.data.AlreadyJoinedException
 import de.flkaiser.cloudsplit.data.DiscoveredProject
@@ -30,6 +31,10 @@ data class AccountProjectsUiState(
     val loadError: Throwable? = null,
     /** Set after logging out; the screen closes. */
     val loggedOut: Boolean = false,
+    /** A new project is being created. */
+    val creating: Boolean = false,
+    /** Local id of the project just created; the screen opens it. */
+    val createdProjectId: Long? = null,
 ) {
     /** Projects "Join all" would join: not joined yet and not archived. */
     val joinable: List<DiscoveredProject> =
@@ -107,6 +112,26 @@ class AccountProjectsViewModel(
             }
         }
     }
+
+    /** Creates a project in the account, with the account's user as its first member if [addMe]. */
+    fun createProject(name: String, addMe: Boolean) {
+        val account = account ?: return
+        if (_state.value.creating || name.isBlank()) return
+        _state.update { it.copy(creating = true) }
+        viewModelScope.launch {
+            try {
+                val me = if (addMe) MemberPayload(name = account.userId, weight = 1.0, userId = account.userId) else null
+                val projectId = repository.createProject(account.account, name, me)
+                _state.update { it.copy(creating = false, createdProjectId = projectId) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(creating = false, error = e) }
+            }
+        }
+    }
+
+    fun createdProjectOpened() = _state.update { it.copy(createdProjectId = null) }
 
     fun joinAll() = _state.value.joinable.forEach { join(it.projectId) }
 
