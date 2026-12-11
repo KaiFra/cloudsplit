@@ -66,6 +66,7 @@ import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 
@@ -166,6 +167,7 @@ private fun BillFormContent(
     modifier: Modifier = Modifier,
 ) {
     val form = state.form
+    val today = remember { LocalDate.now() }
     val avatarSource = remember(data.serverUrl, data.accountName) { AvatarSource(data.serverUrl, data.accountName) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (state.isNew) focus.requestFocus() }
@@ -256,6 +258,10 @@ private fun BillFormContent(
 
         DateField(form.timestamp) { timestamp -> onChange { it.copy(timestamp = timestamp) } }
         CategoryField(data, form.categoryId) { id -> onChange { it.copy(categoryId = id) } }
+        if (data.paymentModes.isNotEmpty()) {
+            PaymentModeField(data, form.paymentModeId) { id -> onChange { it.copy(paymentModeId = id) } }
+        }
+        RepeatSection(form.repeat, form.timestamp, today) { repeat -> onChange { it.copy(repeat = repeat) } }
         OutlinedTextField(
             value = form.comment,
             onValueChange = { value -> onChange { it.copy(comment = value) } },
@@ -335,6 +341,31 @@ private fun CategoryField(data: BillEditorData, categoryId: Long?, onChange: (Lo
             supportingText = if (categoryId == REIMBURSEMENT_CATEGORY_ID) {
                 { Text(stringResource(R.string.bill_reimbursement_hint)) }
             } else null,
+        )
+        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            options.forEach { (id, name) ->
+                DropdownMenuItem(text = { Text(name) }, onClick = { onChange(id); expanded = false })
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PaymentModeField(data: BillEditorData, paymentModeId: Long?, onChange: (Long?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val options = listOf(null to stringResource(R.string.bill_payment_mode_none)) +
+        data.paymentModes.map { it.id to listOfNotNull(it.icon?.takeIf(String::isNotBlank), it.name).joinToString(" ") }
+    val selected = options.firstOrNull { it.first == paymentModeId } ?: options.first()
+
+    ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = it }) {
+        OutlinedTextField(
+            value = selected.second,
+            onValueChange = {},
+            readOnly = true,
+            modifier = Modifier.fillMaxWidth().menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            label = { Text(stringResource(R.string.bill_payment_mode_label)) },
+            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
         )
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { (id, name) ->

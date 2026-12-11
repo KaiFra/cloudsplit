@@ -26,6 +26,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 
 class CospendException(val kind: Kind, message: String? = null, cause: Throwable? = null) :
@@ -112,6 +113,14 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
     suspend fun editBill(access: ProjectAccess, billId: Long, bill: BillPayload) {
         send(HttpMethod.Put, access, listOf("bills", billId.toString()), JsonElement.serializer(), body = bill.toJson())
     }
+
+    /**
+     * Creates the copies of a repeating bill that are due now, instead of waiting for the server's
+     * daily job. Returns how many were created.
+     */
+    suspend fun repeatBill(access: ProjectAccess, billId: Long): Int =
+        send(HttpMethod.Get, access, listOf("bills", billId.toString(), "repeat"), JsonElement.serializer())
+            .let { (it as? JsonArray)?.size ?: 0 }
 
     /** Moves the bill to the project's trash bin, where it can be restored in Cospend's web UI. */
     suspend fun deleteBill(access: ProjectAccess, billId: Long) {

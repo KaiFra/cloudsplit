@@ -3,6 +3,7 @@ package de.flkaiser.cloudsplit.data
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
+import de.flkaiser.cloudsplit.api.BillDto
 import de.flkaiser.cloudsplit.api.BillPayload
 import de.flkaiser.cloudsplit.api.BillsDto
 import de.flkaiser.cloudsplit.api.CospendApi
@@ -10,8 +11,11 @@ import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.ProjectInfoDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
+import de.flkaiser.cloudsplit.domain.BillRepeat
 import de.flkaiser.cloudsplit.domain.BillShare
+import de.flkaiser.cloudsplit.domain.CivilDate
 import de.flkaiser.cloudsplit.domain.MonthStat
+import de.flkaiser.cloudsplit.domain.RepeatFrequency
 import de.flkaiser.cloudsplit.domain.Settlement
 import de.flkaiser.cloudsplit.domain.StatisticsCalculator
 import de.flkaiser.cloudsplit.domain.StatsBill
@@ -110,6 +114,12 @@ data class BillItem(
     /** Null for none and for reimbursements, which aren't a project category. */
     val categoryName: String?,
     val comment: String,
+    /** Cospend payment mode id, null for none. */
+    val paymentModeId: Long? = null,
+    val paymentModeName: String? = null,
+    val paymentModeIcon: String? = null,
+    /** The server creates copies of this bill. */
+    val repeats: Boolean = false,
 )
 
 data class MemberBalance(
@@ -135,6 +145,9 @@ data class BillDraft(
     /** Cospend category id, null for none. */
     val categoryId: Long?,
     val comment: String,
+    /** Cospend payment mode id, null for none. */
+    val paymentModeId: Long? = null,
+    val repeat: BillRepeat = BillRepeat.NONE,
 )
 
 /** A bill someone else added on the server, found by a background sync. */
@@ -152,6 +165,7 @@ data class MemberOption(
     val userId: String? = null,
 )
 
+/** A category or payment mode to choose from. */
 data class CategoryOption(val id: Long, val name: String, val icon: String?)
 
 /** Everything the bill editor offers to choose from. */
@@ -162,6 +176,7 @@ data class BillEditorData(
     val accountName: String?,
     val members: List<MemberOption>,
     val categories: List<CategoryOption>,
+    val paymentModes: List<CategoryOption> = emptyList(),
     /** Payer for a new bill: whoever paid the latest one. */
     val defaultPayerId: Long?,
 )
@@ -227,7 +242,8 @@ class ProjectRepository(
         }
 
     fun observeBills(projectId: Long): Flow<List<BillItem>> =
-        db.billQueries.listForProject(projectId) { id, what, amount, timestamp, categoryId, syncState, payerName, payerColor, payerUserId, categoryIcon, owerCount, payerId, comment, categoryName ->
+        db.billQueries.listForProject(projectId) { id, what, amount, timestamp, categoryId, syncState, payerName, payerColor, payerUserId, categoryIcon, owerCount, payerId, comment, categoryName,
+                paymentModeId, paymentModeName, paymentModeIcon, repeat ->
             // Cospend's built-in reimbursement category isn't part of the project's categories.
             val reimbursement = categoryId == REIMBURSEMENT_CATEGORY_ID
             val icon = if (reimbursement) REIMBURSEMENT_ICON else categoryIcon
@@ -239,6 +255,11 @@ class ProjectRepository(
                 categoryId = categoryId?.takeIf { reimbursement || categoryName != null },
                 categoryName = categoryName,
                 comment = comment,
+                // Like categories, a payment mode deleted on the server counts as none.
+                paymentModeId = paymentModeId?.takeIf { paymentModeName != null },
+                paymentModeName = paymentModeName,
+                paymentModeIcon = paymentModeIcon,
+                repeats = RepeatFrequency.fromCode(repeat) != RepeatFrequency.NEVER,
             )
         }.asFlow().mapToList(ioDispatcher)
 
@@ -323,6 +344,14 @@ class ProjectRepository(
         syncMutex.withLock {
             val (access, _) = pull(projectId, full = true) ?: return@withLock
             push(projectId, access)
+            // Fetch the copies of repeating bills the server just created.
+            if (repeatDue(access)) {
+                try {
+                    pull(projectId, full = false)
+                } catch (e: CospendException) {
+                    // The upload worked; the copies come with the next refresh.
+                }
+            }
         }
     }
 
@@ -337,6 +366,8 @@ class ProjectRepository(
             val (access, result) = pull(projectId, full = false) ?: return@withLock null
             try {
                 push(projectId, access)
+                // The copies come with the next sync.
+                repeatDue(access)
             } catch (e: CospendException) {
                 // The bills stay pending; a manual refresh shows the error.
             }
@@ -409,12 +440,15 @@ class ProjectRepository(
             .map { MemberOption(it.id, it.name, it.color, it.weight, it.activated, it.user_id) }
         val categories = db.categoryQueries.selectCategories(projectId).executeAsList()
             .map { CategoryOption(it.remote_id, it.name, it.icon) }
+        val paymentModes = db.categoryQueries.selectPaymentModes(projectId).executeAsList()
+            .map { CategoryOption(it.remote_id, it.name, it.icon) }
         BillEditorData(
             currencyName = project.currency_name,
             serverUrl = project.server_url,
             accountName = project.account_name,
             members = members,
             categories = categories,
+            paymentModes = paymentModes,
             defaultPayerId = db.billQueries.lastPayer(projectId).executeAsOneOrNull()
                 ?.takeIf { id -> members.any { it.id == id && it.activated } }
                 ?: members.firstOrNull { it.activated }?.id,
@@ -431,6 +465,13 @@ class ProjectRepository(
             timestamp = bill.timestamp,
             categoryId = bill.category_id?.takeIf { it != 0L },
             comment = bill.comment,
+            paymentModeId = bill.payment_mode_id?.takeIf { it != 0L },
+            repeat = BillRepeat(
+                frequency = RepeatFrequency.fromCode(bill.repeat),
+                interval = bill.repeat_freq.toInt().coerceAtLeast(1),
+                until = CivilDate.parse(bill.repeat_until),
+                includeNewMembers = bill.repeat_all_active,
+            ),
         )
     }
 
@@ -440,11 +481,15 @@ class ProjectRepository(
             val id = if (billId == null) {
                 db.billQueries.insertLocal(
                     projectId, draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId,
+                    draft.paymentModeId, draft.repeat.frequency.code, draft.repeat.interval.toLong(),
+                    draft.repeat.until?.iso(), draft.repeat.includeNewMembers,
                 )
                 db.billQueries.lastInsertRowId().executeAsOne()
             } else {
                 db.billQueries.updateLocal(
-                    draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId, billId,
+                    draft.payerId, draft.amount, draft.what, draft.comment, draft.timestamp, draft.categoryId,
+                    draft.paymentModeId, draft.repeat.frequency.code, draft.repeat.interval.toLong(),
+                    draft.repeat.until?.iso(), draft.repeat.includeNewMembers, billId,
                 )
                 db.billQueries.deleteOwers(billId)
                 billId
@@ -464,7 +509,7 @@ class ProjectRepository(
             for (transfer in transfers) {
                 db.billQueries.insertLocal(
                     projectId, transfer.fromMemberId, transfer.amountCents / 100.0, what, "", timestamp,
-                    REIMBURSEMENT_CATEGORY_ID,
+                    REIMBURSEMENT_CATEGORY_ID, null, RepeatFrequency.NEVER.code, 1, null, false,
                 )
                 val billId = db.billQueries.lastInsertRowId().executeAsOne()
                 db.billQueries.insertOwer(billId, transfer.toMemberId)
@@ -490,6 +535,7 @@ class ProjectRepository(
      */
     private suspend fun push(projectId: Long, access: ProjectAccess) {
         var firstError: CospendException? = null
+        repeatingPushed.clear()
         for (bill in db.billQueries.selectPending(projectId).executeAsList()) {
             try {
                 when (bill.sync_state) {
@@ -510,13 +556,19 @@ class ProjectRepository(
                             paymentModeId = bill.payment_mode_id ?: 0,
                             comment = bill.comment,
                             repeat = bill.repeat,
+                            repeatFreq = bill.repeat_freq.toInt().coerceAtLeast(1),
+                            repeatUntil = bill.repeat_until.orEmpty(),
+                            repeatAllActive = if (bill.repeat_all_active) 1 else 0,
                         )
                         val remoteId = bill.remote_id
                         if (bill.sync_state == SyncState.EDITED && remoteId != null) {
                             api.editBill(access, remoteId, payload)
                             db.billQueries.markSynced(remoteId, bill.id)
+                            if (bill.repeat != RepeatFrequency.NEVER.code) repeatingPushed += remoteId
                         } else {
-                            db.billQueries.markSynced(api.createBill(access, payload), bill.id)
+                            val newId = api.createBill(access, payload)
+                            db.billQueries.markSynced(newId, bill.id)
+                            if (bill.repeat != RepeatFrequency.NEVER.code) repeatingPushed += newId
                         }
                     }
                 }
@@ -529,10 +581,32 @@ class ProjectRepository(
     }
 
 
+    /**
+     * Asks the server to create the due copies of the repeating bills [push] just uploaded, so a
+     * monthly bill entered with an old date catches up right away. Returns whether any copy was made.
+     * Best effort: the server's daily job does the same.
+     */
+    private suspend fun repeatDue(access: ProjectAccess): Boolean {
+        val billIds = repeatingPushed.toList()
+        repeatingPushed.clear()
+        var created = false
+        for (billId in billIds) {
+            try {
+                if (api.repeatBill(access, billId) > 0) created = true
+            } catch (e: CospendException) {
+                // Older Cospend versions lack the endpoint.
+            }
+        }
+        return created
+    }
+
     /** Removes the project from this device only. */
     suspend fun leave(projectId: Long) = withContext(ioDispatcher) {
         db.projectQueries.delete(projectId)
     }
+
+    /** Server ids of repeating bills uploaded by the last [push], for [repeatDue]. Guarded by the sync mutex. */
+    private val repeatingPushed = mutableListOf<Long>()
 
     private fun applyProjectInfo(projectId: Long, info: ProjectInfoDto) {
         db.projectQueries.updateInfo(info.name, info.currencyName.orEmpty(), info.myAccessLevel.toLong(), projectId)
@@ -584,13 +658,15 @@ class ProjectRepository(
                 db.billQueries.insert(
                     projectId, bill.id, payerId, bill.amount, bill.what, bill.comment.orEmpty(),
                     bill.timestamp, bill.categoryId, bill.paymentModeId, bill.repeat ?: "n",
+                    bill.repeatFreq(), bill.repeatUntil(), bill.repeatAllActive == 1,
                 )
                 newBills += NewBill(bill.what, bill.amount, memberNames[payerId].orEmpty())
                 db.billQueries.lastInsertRowId().executeAsOne()
             } else {
                 db.billQueries.updateFromRemote(
                     payerId, bill.amount, bill.what, bill.comment.orEmpty(), bill.timestamp,
-                    bill.categoryId, bill.paymentModeId, bill.repeat ?: "n", local.id,
+                    bill.categoryId, bill.paymentModeId, bill.repeat ?: "n",
+                    bill.repeatFreq(), bill.repeatUntil(), bill.repeatAllActive == 1, local.id,
                 )
                 db.billQueries.deleteOwers(local.id)
                 local.id
@@ -612,4 +688,8 @@ class ProjectRepository(
         }
         return newBills
     }
+
+    private fun BillDto.repeatFreq(): Long = (repeatFreq ?: 1).coerceAtLeast(1).toLong()
+
+    private fun BillDto.repeatUntil(): String? = repeatUntil?.takeIf { it.isNotBlank() }
 }

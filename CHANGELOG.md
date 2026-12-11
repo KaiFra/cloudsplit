@@ -15,6 +15,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Scan the QR code of a Cospend project on the join screen, from Cospend's sharing settings or another phone's Cloudsplit
 - Paste a whole message with a share link on the join screen: Cloudsplit takes the link out of it. Below Android 12, tapping a Cospend web share link also offers to open it in Cloudsplit
 - Search and filter the bills of a project: by text (what, comment, payer, category), payer, category and date range, with the number and total of the bills found. Works offline
+- Payment mode for bills (card, cash, ...): choose one of the project's payment modes in the bill editor, search for it and filter the bills by it
+- Recurring bills: repeat a bill daily, weekly, every 2 weeks, on the 1st and 15th, monthly or yearly, every N days, weeks, months or years, optionally until a date and for everyone active at the time. Cospend creates the copies on the server; overdue ones right after syncing. Recurring bills carry an icon in the list and have their own filter
 
 ### Changed
 

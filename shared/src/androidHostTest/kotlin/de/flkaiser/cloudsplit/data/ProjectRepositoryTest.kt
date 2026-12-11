@@ -6,6 +6,9 @@ import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.Fixtures
 import de.flkaiser.cloudsplit.api.createCospendHttpClient
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
+import de.flkaiser.cloudsplit.domain.BillRepeat
+import de.flkaiser.cloudsplit.domain.CivilDate
+import de.flkaiser.cloudsplit.domain.RepeatFrequency
 import de.flkaiser.cloudsplit.domain.Transfer
 import de.flkaiser.cloudsplit.link.ProjectLink
 import io.ktor.client.engine.mock.MockEngine
@@ -40,6 +43,10 @@ class ProjectRepositoryTest {
     private val writes = mutableListOf<String>()
     private var nextBillId = 100L
     private var rejectWrites = false
+    /** Answer of the bill repetition endpoint: the copies it created. */
+    private var repeatResponse = "[]"
+    /** Bills the server lists once the repetition endpoint was called. */
+    private var billsAfterRepeat: String? = null
 
     private val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
         .also { CloudsplitDatabase.Schema.create(it) }
@@ -58,7 +65,15 @@ class ProjectRepositoryTest {
                 val data = if (request.method == HttpMethod.Post) "${nextBillId++}" else "\"\""
                 return@MockEngine respond(Fixtures.ocs(data), headers = json)
             }
-            val body = if (request.url.encodedPath.endsWith("/bills")) billsResponse else Fixtures.projectInfo()
+            val path = request.url.encodedPath
+            val body = when {
+                path.endsWith("/bills") -> billsResponse
+                path.endsWith("/repeat") -> {
+                    billsAfterRepeat?.let { billsResponse = it }
+                    Fixtures.ocs(repeatResponse)
+                }
+                else -> Fixtures.projectInfo(paymentModes = Fixtures.PAYMENT_MODES)
+            }
             respond(body, headers = json)
         })),
         ioDispatcher = Dispatchers.Unconfined,
@@ -238,7 +253,8 @@ class ProjectRepositoryTest {
 
         assertEquals(
             """POST bills {"what":"Ice cream","amount":6.5,"payer":2,"payedFor":"1,2","timestamp":1700000500,""" +
-                """"categoryId":5,"paymentModeId":0,"comment":"yum","repeat":"n"}""",
+                """"categoryId":5,"paymentModeId":0,"comment":"yum","repeat":"n","repeatFreq":1,"repeatUntil":"",""" +
+                """"repeatAllActive":0}""",
             writes.single(),
         )
         assertFalse(repository.observeBills(id).first().single { it.id == billId }.pending)
@@ -250,6 +266,59 @@ class ProjectRepositoryTest {
         )
         repository.refresh(id)
         assertEquals(3, repository.observeBills(id).first().size)
+    }
+
+    @Test
+    fun paymentModeAndRepetitionAreSavedAndUploaded() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        assertEquals(listOf(CategoryOption(2, "Card", "💳")), repository.editorData(id).paymentModes)
+        val repeat = BillRepeat(RepeatFrequency.MONTHLY, interval = 2, until = CivilDate(2027, 6, 30), includeNewMembers = true)
+        val billId = repository.saveBill(
+            id, null,
+            BillDraft("Rent", 500.0, m.getValue("Alice"), setOf(m.getValue("Bob")), 1700000500, null, "", paymentModeId = 2, repeat = repeat),
+        )
+        assertEquals(repeat, repository.loadBill(billId)!!.repeat)
+        assertEquals(2L, repository.loadBill(billId)!!.paymentModeId)
+        val item = repository.observeBills(id).first().single { it.id == billId }
+        assertTrue(item.repeats)
+        assertEquals("Card", item.paymentModeName)
+        assertEquals("💳", item.paymentModeIcon)
+
+        // The server makes one overdue copy right away; the app fetches it.
+        repeatResponse = """[{"new_bill_id":101,"date_orig":"2023-11-14","date_repeat":"2024-01-14","what":"Rent","project_name":"Trip"}]"""
+        billsAfterRepeat = Fixtures.bills(
+            1700000300, listOf(10, 11, 100, 101),
+            Fixtures.bill(100, 500.0, payer = 1, owers = listOf(2), what = "Rent", paymentModeId = 2),
+            Fixtures.bill(101, 500.0, payer = 1, owers = listOf(2), what = "Rent", paymentModeId = 2, repeat = "m",
+                repeatFreq = 2, repeatUntil = "2027-06-30", repeatAllActive = 1),
+        )
+        repository.refresh(id)
+
+        val write = writes.single()
+        assertTrue(write.startsWith("POST bills "), write)
+        assertTrue(write.contains(""""paymentModeId":2"""), write)
+        assertTrue(
+            write.endsWith(""""repeat":"m","repeatFreq":2,"repeatUntil":"2027-06-30","repeatAllActive":1}"""),
+            write,
+        )
+        assertTrue(requestedUrls.any { it.contains("/bills/100/repeat") }, requestedUrls.toString())
+        assertTrue(requestedUrls.last().endsWith("/bills?lastChanged=1700000100"), requestedUrls.last())
+
+        val rents = repository.observeBills(id).first().filter { it.what == "Rent" }
+        assertEquals(2, rents.size)
+        // Only the latest copy keeps repeating.
+        assertEquals(listOf(true, false), rents.map { it.repeats })
+        assertEquals(repeat, repository.loadBill(rents[0].id)!!.repeat)
+    }
+
+    @Test
+    fun repetitionIsUploadedWithEdit() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.saveBill(id, pizza, repository.loadBill(pizza)!!.copy(repeat = BillRepeat(RepeatFrequency.WEEKLY)))
+        repository.refresh(id)
+        assertTrue(writes.single().endsWith(""""repeat":"w","repeatFreq":1,"repeatUntil":"","repeatAllActive":0}"""), writes.single())
     }
 
     @Test

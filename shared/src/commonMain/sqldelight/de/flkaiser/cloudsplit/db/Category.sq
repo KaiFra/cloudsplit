@@ -33,3 +33,6 @@ DELETE FROM payment_mode WHERE project_id = ?;
 
 insertPaymentMode:
 INSERT INTO payment_mode (project_id, remote_id, name, icon, color, sort_order) VALUES (?, ?, ?, ?, ?, ?);
+
+selectPaymentModes:
+SELECT * FROM payment_mode WHERE project_id = ? ORDER BY sort_order, name COLLATE NOCASE;
