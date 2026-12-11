@@ -18,7 +18,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -59,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.data.BillEditorData
+import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.data.REIMBURSEMENT_CATEGORY_ID
 import de.flkaiser.cloudsplit.data.REIMBURSEMENT_ICON
@@ -71,42 +71,24 @@ import java.time.ZoneOffset
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditBillScreen(projectId: Long, billId: Long?, onClose: () -> Unit) {
+fun EditBillScreen(projectId: Long, billId: Long?, onClose: (deleted: DeletedBill?) -> Unit) {
     val container = appContainer()
     val viewModel = viewModel(key = "bill-$projectId-$billId") {
         EditBillViewModel(projectId, billId, container.repository, container.appScope)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var confirmDelete by remember { mutableStateOf(false) }
+    LaunchedEffect(state.done) { if (state.done) onClose(state.deleted) }
 
-    LaunchedEffect(state.done) { if (state.done) onClose() }
-
+    // No confirmation: the project screen offers to undo the deletion.
     EditBillContent(
         state = state,
-        onClose = onClose,
-        onDelete = { confirmDelete = true },
+        onClose = { onClose(null) },
+        onDelete = viewModel::delete,
         onSave = viewModel::save,
         onChange = viewModel::update,
         onToggleOwer = viewModel::toggleOwer,
         onToggleAll = viewModel::toggleAllOwers,
     )
-
-    if (confirmDelete) {
-        AlertDialog(
-            onDismissRequest = { confirmDelete = false },
-            icon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
-            title = { Text(stringResource(R.string.delete_bill_title)) },
-            text = { Text(stringResource(R.string.delete_bill_text)) },
-            confirmButton = {
-                TextButton(onClick = { confirmDelete = false; viewModel.delete() }) {
-                    Text(stringResource(R.string.action_delete))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) }
-            },
-        )
-    }
 }
 
 /** The bill editor without its view model, also used for the README screenshots. */

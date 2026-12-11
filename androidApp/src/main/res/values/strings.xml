@@ -130,8 +130,26 @@
     <string name="category_reimbursement">Reimbursement</string>
     <string name="bill_reimbursement_hint">Use this when someone pays back a debt, so it doesn\'t count as spending.</string>
     <string name="bill_comment_label">Comment (optional)</string>
-    <string name="delete_bill_title">Delete bill?</string>
-    <string name="delete_bill_text">The bill is moved to the project\'s trash bin in Cospend, where it can be restored.</string>
+    <string name="bill_deleted">Bill deleted</string>
+    <string name="action_undo">Undo</string>
+
+    <string name="action_trash">Trash bin</string>
+    <string name="trash_title">Trash bin</string>
+    <string name="trash_info">Deleted bills don\'t count towards the balances. They stay here until they are deleted for good.</string>
+    <string name="trash_empty">The trash bin is empty</string>
+    <string name="trash_pending">Deleted on this device, not synced yet</string>
+    <string name="trash_unknown_payer">Unknown member</string>
+    <string name="action_restore">Restore</string>
+    <string name="action_delete_forever">Delete for good</string>
+    <string name="action_empty_trash">Empty trash bin</string>
+    <string name="bill_restored">Bill restored</string>
+    <string name="delete_forever_title">Delete bill for good?</string>
+    <string name="delete_forever_text">\"%s\" is deleted on the server and can\'t be restored anymore.</string>
+    <string name="empty_trash_title">Empty trash bin?</string>
+    <plurals name="empty_trash_text">
+        <item quantity="one">%d bill is deleted on the server and can\'t be restored anymore.</item>
+        <item quantity="other">%d bills are deleted on the server and can\'t be restored anymore.</item>
+    </plurals>
     <string name="action_ok">OK</string>
 
     <string name="balances_title">Balances</string>

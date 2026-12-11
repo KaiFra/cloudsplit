@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.flkaiser.cloudsplit.data.BillDraft
 import de.flkaiser.cloudsplit.data.BillEditorData
+import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.data.MemberOption
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,8 @@ data class EditBillUiState(
     val showErrors: Boolean = false,
     /** Set once saved or deleted; the screen closes. */
     val done: Boolean = false,
+    /** The bill if it was deleted, so the project screen can offer to undo it. */
+    val deleted: DeletedBill? = null,
 ) {
     val amountValue: Double? = parseAmount(form.amount)
     val whatMissing: Boolean = form.what.isBlank()
@@ -134,9 +137,11 @@ class EditBillViewModel(
 
     fun delete() {
         val id = billId ?: return
-        _state.update { it.copy(done = true) }
+        if (_state.value.done) return
+        // Runs in the app scope: the local deletion takes a moment and the screen closes when it's done.
         appScope.launch {
-            repository.deleteBill(id)
+            val deleted = repository.deleteBill(id)
+            _state.update { it.copy(done = true, deleted = deleted) }
             syncQuietly()
         }
     }

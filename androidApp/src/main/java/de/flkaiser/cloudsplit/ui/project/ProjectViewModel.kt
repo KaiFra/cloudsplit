@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.flkaiser.cloudsplit.data.BillFilter
 import de.flkaiser.cloudsplit.data.BillItem
+import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.data.ProjectBalances
 import de.flkaiser.cloudsplit.data.ProjectDetails
 import de.flkaiser.cloudsplit.data.ProjectRepository
@@ -66,6 +67,24 @@ class ProjectViewModel(private val projectId: Long, private val repository: Proj
             } catch (e: Exception) {
                 _sync.update { it.copy(refreshing = false, error = e) }
             }
+        }
+    }
+
+    /** Takes a deletion back; restoring from the server's trash bin shows as a refresh. */
+    fun undoDelete(deleted: DeletedBill) {
+        _sync.update { it.copy(refreshing = true, error = null) }
+        viewModelScope.launch {
+            try {
+                repository.undoDelete(deleted)
+                _sync.update { it.copy(refreshing = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _sync.update { it.copy(refreshing = false, error = e) }
+                return@launch
+            }
+            // A deletion taken back before it was uploaded still has to be uploaded as unchanged.
+            refresh()
         }
     }
 
