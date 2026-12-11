@@ -83,6 +83,9 @@ class ProjectRepositoryTest {
         assertEquals(3, bills[0].owerCount)
         assertEquals("🍕", bills[0].categoryIcon)
         assertEquals("#ff0010", bills[1].payerColor)
+        assertEquals(5L, bills[0].categoryId)
+        assertEquals("Food", bills[0].categoryName)
+        assertTrue(bills[0].payerId != bills[1].payerId)
 
         val balances = repository.observeBalances(id).first()
         assertEquals(

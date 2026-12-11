@@ -104,6 +104,12 @@ data class BillItem(
     val owerCount: Long,
     /** Changed locally and not synced yet. */
     val pending: Boolean,
+    val payerId: Long,
+    /** Cospend category id, null for none; [REIMBURSEMENT_CATEGORY_ID] for reimbursements. */
+    val categoryId: Long?,
+    /** Null for none and for reimbursements, which aren't a project category. */
+    val categoryName: String?,
+    val comment: String,
 )
 
 data class MemberBalance(
@@ -221,12 +227,18 @@ class ProjectRepository(
         }
 
     fun observeBills(projectId: Long): Flow<List<BillItem>> =
-        db.billQueries.listForProject(projectId) { id, what, amount, timestamp, categoryId, syncState, payerName, payerColor, payerUserId, categoryIcon, owerCount ->
+        db.billQueries.listForProject(projectId) { id, what, amount, timestamp, categoryId, syncState, payerName, payerColor, payerUserId, categoryIcon, owerCount, payerId, comment, categoryName ->
             // Cospend's built-in reimbursement category isn't part of the project's categories.
-            val icon = if (categoryId == REIMBURSEMENT_CATEGORY_ID) REIMBURSEMENT_ICON else categoryIcon
+            val reimbursement = categoryId == REIMBURSEMENT_CATEGORY_ID
+            val icon = if (reimbursement) REIMBURSEMENT_ICON else categoryIcon
             BillItem(
                 id, what, amount, timestamp, icon, payerName, payerColor, payerUserId, owerCount,
                 pending = syncState != SyncState.SYNCED,
+                payerId = payerId,
+                // A category deleted on the server counts as none, like in the statistics.
+                categoryId = categoryId?.takeIf { reimbursement || categoryName != null },
+                categoryName = categoryName,
+                comment = comment,
             )
         }.asFlow().mapToList(ioDispatcher)
 
