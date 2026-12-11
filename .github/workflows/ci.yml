@@ -6,6 +6,11 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  # Lets the APK step put a direct download link into the PR's checks list.
+  statuses: write
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -66,14 +71,39 @@ jobs:
 
       - name: Upload test reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: test-reports
           path: shared/build/reports/tests/
 
+      # One file named after the commit, so the download needs no unzipping.
+      - name: Name APK
+        id: apk
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          name="cloudsplit-debug-${SHA::7}.apk"
+          cp androidApp/build/outputs/apk/debug/*.apk "$name"
+          echo "file=$name" >> "$GITHUB_OUTPUT"
+
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        id: upload-apk
+        uses: actions/upload-artifact@v7
         with:
-          name: cloudsplit-debug-apk
-          path: androidApp/build/outputs/apk/debug/*.apk
+          path: ${{ steps.apk.outputs.file }}
+          archive: false
           if-no-files-found: error
+
+      # Shows up as "APK download" in the PR's checks box; "Details" downloads the APK directly.
+      - name: Link APK on the PR
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          URL: ${{ steps.upload-apk.outputs.artifact-url }}
+          FILE: ${{ steps.apk.outputs.file }}
+        run: |
+          echo "### [Download $FILE]($URL)" >> "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" \
+            -f state=success -f context="APK download" \
+            -f description="$FILE" -f target_url="$URL"
