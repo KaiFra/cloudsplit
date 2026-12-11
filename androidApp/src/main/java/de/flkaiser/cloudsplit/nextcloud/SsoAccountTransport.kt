@@ -13,6 +13,7 @@ import com.nextcloud.android.sso.exceptions.NextcloudFilesAppNotSupportedExcepti
 import com.nextcloud.android.sso.exceptions.NextcloudHttpRequestFailedException
 import com.nextcloud.android.sso.exceptions.NoCurrentAccountSelectedException
 import com.nextcloud.android.sso.exceptions.TokenMismatchException
+import com.nextcloud.android.sso.model.SingleSignOnAccount
 import de.flkaiser.cloudsplit.api.AccountTransport
 import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.RawResponse
@@ -30,18 +31,44 @@ import java.util.concurrent.ConcurrentHashMap
 class SsoAccountTransport(context: Context) : AccountTransport {
     private val context = context.applicationContext
 
-    /** One connection to the Files app per account, opened on first use. */
-    private val apis = ConcurrentHashMap<String, NextcloudAPI>()
+    /** A connection to the Files app and the token it sends with every request. */
+    private class Connection(val token: String?) {
+        lateinit var api: NextcloudAPI
 
-    private fun api(account: NextcloudAccount): NextcloudAPI = apis.getOrPut(account.name) {
+        /** Set when the connection failed; the next request opens a new one. */
+        @Volatile
+        var broken = false
+    }
+
+    /** One connection to the Files app per account, opened on first use. */
+    private val connections = ConcurrentHashMap<String, Connection>()
+
+    /**
+     * Choosing the account again makes the Files app issue a new token and forget the old one. A
+     * connection opened before still sends the old token, so it's replaced once the stored token changed.
+     */
+    private fun connection(account: NextcloudAccount): Connection {
         val ssoAccount = AccountImporter.getSingleSignOnAccount(context, account.name)
-        NextcloudAPI(context, ssoAccount, Gson(), object : NextcloudAPI.ApiConnectedListener {
+        return connections.compute(account.name) { _, current ->
+            if (current != null && !current.broken && current.token == ssoAccount.token) {
+                current
+            } else {
+                current?.api?.close()
+                connect(ssoAccount)
+            }
+        }!!
+    }
+
+    private fun connect(ssoAccount: SingleSignOnAccount): Connection {
+        val connection = Connection(ssoAccount.token)
+        connection.api = NextcloudAPI(context, ssoAccount, Gson(), object : NextcloudAPI.ApiConnectedListener {
             override fun onConnected() = Unit
             // Reconnect on the next request, e.g. after the Files app was updated.
             override fun onError(ex: Exception) {
-                apis.remove(account.name)?.close()
+                connection.broken = true
             }
         })
+        return connection
     }
 
     override suspend fun execute(
@@ -66,8 +93,13 @@ class SsoAccountTransport(context: Context) : AccountTransport {
             .setHeader(requestHeaders)
             .apply { if (jsonBody != null) setRequestBody(jsonBody) }
             .build()
+        val connection = try {
+            connection(account)
+        } catch (e: Exception) {
+            throw CospendException(CospendException.Kind.AccountUnavailable, e.message, e)
+        }
         try {
-            val response = api(account).performNetworkRequestV2(request)
+            val response = connection.api.performNetworkRequestV2(request)
             val body = response.body.use { it.readBytes() }
             RawResponse(200, body, response.plainHeaders.orEmpty().associate { it.name to it.value })
         } catch (e: CancellationException) {
@@ -76,6 +108,8 @@ class SsoAccountTransport(context: Context) : AccountTransport {
             // The Files app only tells the status; Cospend's error text is lost.
             RawResponse(e.statusCode, ByteArray(0))
         } catch (e: Exception) {
+            // The token may have been replaced meanwhile; the next request starts over with the stored one.
+            if (e is TokenMismatchException) connection.broken = true
             throw CospendException(
                 if (e.isAccountProblem()) CospendException.Kind.AccountUnavailable else CospendException.Kind.Network,
                 e.message,
