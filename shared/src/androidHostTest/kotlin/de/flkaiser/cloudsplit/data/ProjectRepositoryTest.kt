@@ -302,8 +302,10 @@ class ProjectRepositoryTest {
             write.endsWith(""""repeat":"m","repeatFreq":2,"repeatUntil":"2027-06-30","repeatAllActive":1}"""),
             write,
         )
-        assertTrue(requestedUrls.any { it.contains("/bills/100/repeat") }, requestedUrls.toString())
-        assertTrue(requestedUrls.last().endsWith("/bills?lastChanged=1700000100"), requestedUrls.last())
+        val repeatAt = requestedUrls.indexOfFirst { it.contains("/bills/100/repeat") }
+        assertTrue(repeatAt >= 0, requestedUrls.toString())
+        // Then the bills are pulled again.
+        assertTrue(requestedUrls[repeatAt + 1].endsWith("/bills?lastChanged=1700000100"), requestedUrls.toString())
 
         val rents = repository.observeBills(id).first().filter { it.what == "Rent" }
         assertEquals(2, rents.size)
