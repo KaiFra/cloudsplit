@@ -13,7 +13,7 @@ Cloudsplit is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/mo
 built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
 It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
 
-> **Work in progress:** you can join projects with a share link or your Nextcloud account, add, edit and delete bills, settle up, see statistics, share projects and get notified about new bills. See the roadmap below.
+> **Almost 1.0:** you can join or create projects, manage members and bills, settle up, see statistics, share and export projects and get notified about changes. See the roadmap below.
 
 What makes it different from other shared budget managers?
 
@@ -23,12 +23,15 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 * join Cospend projects with a share link, a QR code or your Nextcloud account, which finds all your projects: log in in the browser or use the account of the Nextcloud app
 * profile pictures of members with a Nextcloud account
+* create projects in your Nextcloud account and manage their members
 * see all bills of a project and manage them, even offline: changes sync when you are back online
 * search bills and filter them by payer, category and date
 * see who owes whom and get a settlement plan with as few transfers as possible
-* get notified about new bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
+* get notified about new, changed and deleted bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
 * project statistics per member, category and month
-* share projects as link or QR code
+* share projects as link or QR code, export them as CSV in Cospend's format
+* home screen widget with who owes whom, and app shortcuts to add a bill
+* English and German
 * Material You: colors follow your wallpaper, with light and dark theme
 
 ## :eyes: Screenshots
@@ -50,12 +53,15 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
 - [x] Sync in the background and notify about new bills
 - [x] Join via QR code
-- [ ] Notifications when others change or delete bills
+- [x] Notifications when others change or delete bills
 - [x] Statistics, sharing projects
 - [x] Nextcloud account login without the Nextcloud app (Login Flow v2)
 - [x] Search and filter bills
 - [x] Undo deleting bills, trash bin
-- [ ] Polish, translations, F-Droid metadata
+- [x] Manage members, create projects
+- [x] Balance widget and app shortcuts, CSV export
+- [x] German translation, F-Droid metadata
+- [ ] Release 1.0 and publish on F-Droid
 
 ## :link: Requirements
 

@@ -60,12 +60,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.data.MemberDraft
 import de.flkaiser.cloudsplit.data.MemberOption
 import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.LocalAvatarSource
 import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.common.errorDetails
 import de.flkaiser.cloudsplit.ui.common.errorMessage
 import de.flkaiser.cloudsplit.ui.common.parseColor
 
@@ -89,7 +91,14 @@ fun MembersScreen(projectId: Long, onBack: () -> Unit) {
     val snackbarHostState = remember { SnackbarHostState() }
     var failure by remember { mutableStateOf<Throwable?>(null) }
     LaunchedEffect(viewModel) { viewModel.errors.collect { failure = it } }
-    val failureText = failure?.let { errorMessage(it) }
+    // A rejected member change isn't kept on the device like a bill, so it gets its own message.
+    val failureText = failure?.let { error ->
+        if ((error as? CospendException)?.kind == CospendException.Kind.Rejected) {
+            stringResource(R.string.member_change_rejected) + (errorDetails(error)?.let { "\n($it)" } ?: "")
+        } else {
+            errorMessage(error)
+        }
+    }
     LaunchedEffect(failure) {
         if (failureText != null) {
             snackbarHostState.showSnackbar(failureText, withDismissAction = true)

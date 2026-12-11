@@ -16,6 +16,12 @@ The section of a version is used as the text of its [GitHub release](https://git
 - App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
 - Create Cospend projects in the app: "New project" in the project list of a Nextcloud account, optionally with yourself as the first member. The members screen opens next to add the others
 - Export a project as CSV (menu > Export as CSV), in the format of Cospend's own export: it can be imported into Cospend again or opened in a spreadsheet. Works offline and includes changes not synced yet
+- German translation. On Android 13 and later the app language can be chosen in the system settings
+- F-Droid store texts in English and German
+
+### Changed
+
+- Errors from a missing permission, e.g. changing members without maintainer access, no longer only mention a wrong share link or password
 
 ## [0.5.0] - 2026-12-11
 

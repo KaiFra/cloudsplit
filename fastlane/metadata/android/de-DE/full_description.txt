@@ -1,0 +1,20 @@
+<p>Cloudsplit teilt gemeinsame Ausgaben mit Freunden, in der WG oder auf Reisen. Deine Projekte liegen in <a href="https://apps.nextcloud.com/apps/cospend">Cospend</a> auf einem Nextcloud-Server deiner Wahl, du entscheidest also selbst, wo deine Daten landen.</p>
+
+<p>Cloudsplit ist eine Neuentwicklung von MoneyBuster mit modernen Android-Werkzeugen und frischem Material-You-Design. Es konzentriert sich auf Cospend.</p>
+
+<p><b>Funktionen</b></p>
+<ul>
+<li>Cospend-Projekten mit Freigabelink, QR-Code oder deinem Nextcloud-Konto beitreten, das alle deine Projekte findet. Anmeldung im Browser oder über das Konto der Nextcloud-App</li>
+<li>Projekte erstellen und ihre Mitglieder verwalten</li>
+<li>Ausgaben hinzufügen, bearbeiten und löschen, auch offline: Änderungen werden synchronisiert, sobald du wieder online bist. Löschen rückgängig machen und Papierkorb</li>
+<li>Ausgaben durchsuchen und nach Zahler, Kategorie und Datum filtern</li>
+<li>Sehen, wer wem etwas schuldet, und mit möglichst wenigen Zahlungen ausgleichen</li>
+<li>Benachrichtigungen über neue, geänderte und gelöschte Ausgaben, ohne Google-Dienste</li>
+<li>Statistik pro Mitglied, Kategorie und Monat</li>
+<li>Startbildschirm-Widget mit den Salden und Verknüpfungen zum Hinzufügen einer Ausgabe</li>
+<li>Projekte als Link oder QR-Code teilen, als CSV exportieren</li>
+<li>Profilbilder von Mitgliedern mit Nextcloud-Konto</li>
+<li>Helles und dunkles Design, Farben passend zum Hintergrundbild</li>
+</ul>
+
+<p><b>Voraussetzungen</b>: ein Nextcloud-Server mit der Cospend-App. Die Nextcloud-App ist optional.</p>

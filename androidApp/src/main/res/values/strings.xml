@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Cloudsplit</string>
+    <string name="app_name" translatable="false">Cloudsplit</string>
     <string name="projects_title">Projects</string>
     <string name="projects_empty_title">No projects yet</string>
-    <string name="projects_empty_text">Join a Cospend project with its share link to see its bills and who owes whom.</string>
+    <string name="projects_empty_text">Join a Cospend project with its share link or your Nextcloud account to see its bills and who owes whom.</string>
     <string name="action_join_project">Join project</string>
 
     <string name="action_back">Back</string>
@@ -207,6 +207,7 @@
     <string name="members_title">Members</string>
     <string name="members_info">Tap a member to rename them, change their weight or color, or deactivate them. Changes need a connection to the server.</string>
     <string name="members_info_read_only">Only maintainers of the project can change its members.</string>
+    <string name="member_change_rejected">Cospend didn\'t accept the change.</string>
     <string name="members_empty">No members yet</string>
     <string name="member_weight">Weight %1$s</string>
     <string name="member_state_deactivated">Deactivated</string>
@@ -223,7 +224,7 @@
     <string name="remove_member_text">Members who are part of bills, including bills in the trash bin, are only deactivated.</string>
 
     <string name="widget_balance_name">Balances</string>
-    <string name="widget_balance_title">Cloudsplit</string>
+    <string name="widget_balance_title" translatable="false">Cloudsplit</string>
     <string name="widget_balance_description">Who owes whom in your projects</string>
     <string name="shortcut_new_bill">New bill in %1$s</string>
     <string name="shortcut_project_gone">This project was removed from Cloudsplit</string>
@@ -281,7 +282,7 @@
     <string name="leave_title">Leave project?</string>
     <string name="leave_text">The project is removed from this device only. It stays on the server, and you can join again with the share link.</string>
 
-    <string name="error_unauthorized">Invalid share link or wrong password.</string>
+    <string name="error_unauthorized">Invalid share link, wrong password or missing permission.</string>
     <string name="error_not_found">No Cospend found at this address. Check the server address and that Cospend is installed.</string>
     <string name="error_rate_limited">Too many attempts. Wait a minute and try again.</string>
     <string name="error_network">Can\'t reach the server. Check your internet connection and the server address.</string>
