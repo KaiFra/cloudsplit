@@ -133,6 +133,24 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         send(HttpMethod.Delete, access, listOf("trash-bin"), JsonElement.serializer())
     }
 
+    /** Adds a member and returns it as created. Needs maintainer access. */
+    suspend fun createMember(access: ProjectAccess, member: MemberPayload): MemberDto =
+        send(HttpMethod.Post, access, listOf("members"), MemberDto.serializer(), body = json.encodeToString(MemberPayload.serializer(), member))
+
+    /** Changes a member. Needs maintainer access. */
+    suspend fun editMember(access: ProjectAccess, memberId: Long, member: MemberPayload) {
+        val body = json.encodeToString(MemberEditPayload.serializer(), member.toEdit())
+        send(HttpMethod.Put, access, listOf("members", memberId.toString()), JsonElement.serializer(), body = body)
+    }
+
+    /**
+     * Deletes a member; Cospend only deactivates members that still have bills, trashed ones included.
+     * Needs maintainer access.
+     */
+    suspend fun deleteMember(access: ProjectAccess, memberId: Long) {
+        send(HttpMethod.Delete, access, listOf("members", memberId.toString()), JsonElement.serializer())
+    }
+
     /** All projects the account owns or that are shared with it. */
     suspend fun listProjects(account: NextcloudAccount): List<ProjectInfoDto> {
         val response = accountRequest(account, HttpMethod.Get, OCS_API + "projects", emptyList(), null)
@@ -236,6 +254,9 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         json.decodeFromString(ErrorDto.serializer(), body).text
     }.getOrNull() ?: runCatching {
         json.decodeFromString(OcsEnvelope.serializer(ErrorDto.serializer()), body).ocs.data.text
+    }.getOrNull() ?: runCatching {
+        // Some endpoints answer with just a string, e.g. creating a member whose name is taken.
+        json.decodeFromString(OcsEnvelope.serializer(String.serializer()), body).ocs.data.takeIf { it.isNotBlank() }
     }.getOrNull()
 
     companion object {

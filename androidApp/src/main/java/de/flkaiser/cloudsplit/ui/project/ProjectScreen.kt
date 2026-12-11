@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -99,6 +100,7 @@ fun ProjectScreen(
     onAddBill: () -> Unit,
     onOpenBill: (billId: Long) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenMembers: () -> Unit,
     /** A bill just deleted in the editor, to offer undoing it. */
     deletedBill: DeletedBill?,
     onDeletedBillShown: () -> Unit,
@@ -160,6 +162,7 @@ fun ProjectScreen(
             onShare = { sharing = true },
             onLeave = { confirmLeave = true },
             onOpenTrash = onOpenTrash,
+            onOpenMembers = onOpenMembers,
             billFilter = billFilter,
             onBillFilterChange = viewModel::setBillFilter,
         )
@@ -221,6 +224,7 @@ internal fun ProjectContent(
     onShare: () -> Unit,
     onLeave: () -> Unit,
     onOpenTrash: () -> Unit = {},
+    onOpenMembers: () -> Unit = {},
     billFilter: BillFilter? = null,
     onBillFilterChange: (BillFilter?) -> Unit = {},
 ) {
@@ -270,6 +274,11 @@ internal fun ProjectContent(
                                     onClick = { menuOpen = false; onShare() },
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_members)) },
+                                leadingIcon = { Icon(Icons.Outlined.Groups, contentDescription = null) },
+                                onClick = { menuOpen = false; onOpenMembers() },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_trash)) },
                                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
