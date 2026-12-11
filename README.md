@@ -54,6 +54,7 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 - [x] Statistics, sharing projects
 - [x] Nextcloud account login without the Nextcloud app (Login Flow v2)
 - [x] Search and filter bills
+- [x] Undo deleting bills, trash bin
 - [ ] Polish, translations, F-Droid metadata
 
 ## :link: Requirements

@@ -105,6 +105,11 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
             query = listOfNotNull(lastChanged?.let { "lastChanged" to it.toString() }),
         )
 
+    /** Bills in the project's trash bin. */
+    suspend fun getTrashedBills(access: ProjectAccess): List<BillDto> =
+        send(HttpMethod.Get, access, listOf("bills"), BillsDto.serializer(), query = listOf("deleted" to "1"))
+            .bills.filter { it.deleted != 0 }
+
     /** Creates a bill and returns its server id. Needs participant access. */
     suspend fun createBill(access: ProjectAccess, bill: BillPayload): Long =
         send(HttpMethod.Post, access, listOf("bills"), Long.serializer(), body = bill.toJson())
@@ -113,9 +118,19 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         send(HttpMethod.Put, access, listOf("bills", billId.toString()), JsonElement.serializer(), body = bill.toJson())
     }
 
-    /** Moves the bill to the project's trash bin, where it can be restored in Cospend's web UI. */
+    /** Moves the bill to the project's trash bin; a bill already in there is deleted for good. */
     suspend fun deleteBill(access: ProjectAccess, billId: Long) {
         send(HttpMethod.Delete, access, listOf("bills", billId.toString()), JsonElement.serializer())
+    }
+
+    /** Takes the bill out of the trash bin again. Needs participant access. */
+    suspend fun restoreBill(access: ProjectAccess, billId: Long) {
+        send(HttpMethod.Put, access, listOf("bills", billId.toString()), JsonElement.serializer(), body = """{"deleted":0}""")
+    }
+
+    /** Deletes every bill in the trash bin for good. Needs participant access. */
+    suspend fun emptyTrash(access: ProjectAccess) {
+        send(HttpMethod.Delete, access, listOf("trash-bin"), JsonElement.serializer())
     }
 
     /** All projects the account owns or that are shared with it. */

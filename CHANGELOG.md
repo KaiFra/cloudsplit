@@ -17,9 +17,12 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Scan the QR code of a Cospend project on the join screen, from Cospend's sharing settings or another phone's Cloudsplit
 - Paste a whole message with a share link on the join screen: Cloudsplit takes the link out of it. Below Android 12, tapping a Cospend web share link also offers to open it in Cloudsplit
 - Search and filter the bills of a project: by text (what, comment, payer, category), payer, category and date range, with the number and total of the bills found. Works offline
+- Undo deleting a bill from the message that appears after deleting it, even once the deletion was synced
+- Trash bin of a project (menu): see the deleted bills, restore them, delete them for good or empty the trash bin, like in Cospend's web interface
 
 ### Changed
 
+- Deleting a bill no longer asks for confirmation, since it can be undone
 - Clearer join screen: accounts used before and the ways to add one form a single list, with profile pictures and whether the account is logged in here or comes from the Nextcloud app; the Join button sits below the share link
 - When the projects of a Nextcloud account can't be loaded, the screen explains why and what to do, instead of a message at the bottom that disappears
 

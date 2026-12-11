@@ -129,3 +129,23 @@ UPDATE bill SET remote_id = ?, sync_state = 0 WHERE id = ?;
 -- The server lost the bill (deleted there) while it was edited here: create it again.
 markAdded:
 UPDATE bill SET remote_id = NULL, sync_state = 1 WHERE id = ?;
+
+-- Takes back a deletion that wasn't uploaded yet; the bill is uploaded again to be safe.
+restoreLocal:
+UPDATE bill SET sync_state = CASE WHEN remote_id IS NULL THEN 1 ELSE 2 END WHERE id = ? AND sync_state = 3;
+
+pendingDeletions:
+SELECT
+    b.id,
+    b.what,
+    b.amount,
+    b.timestamp,
+    b.category_id,
+    m.name AS payer_name,
+    m.color AS payer_color,
+    m.user_id AS payer_user_id,
+    c.icon AS category_icon
+FROM bill b
+JOIN member m ON m.id = b.payer_id
+LEFT JOIN category c ON c.project_id = b.project_id AND c.remote_id = b.category_id
+WHERE b.project_id = ? AND b.sync_state = 3;

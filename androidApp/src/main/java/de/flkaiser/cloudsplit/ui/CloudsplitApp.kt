@@ -18,12 +18,14 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.ui.about.AboutScreen
 import de.flkaiser.cloudsplit.ui.account.AccountProjectsScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.login.NextcloudLoginScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
+import de.flkaiser.cloudsplit.ui.project.TrashScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
 import de.flkaiser.cloudsplit.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +52,17 @@ object SettingsRoute
 data class EditBillRoute(val projectId: Long, val billId: Long? = null)
 
 @Serializable
+data class TrashRoute(val projectId: Long)
+
+@Serializable
 object NextcloudLoginRoute
+
+/** Hands a bill deleted in the editor to the project screen, which offers to undo it. */
+private const val DELETED_BILL_KEY = "deleted_bill"
+
+private fun DeletedBill.toLongArray() = longArrayOf(projectId, billId, remoteId ?: -1)
+
+private fun LongArray.toDeletedBill() = DeletedBill(this[0], this[1], this[2].takeIf { it >= 0 })
 
 /** @param accountName name of a logged-in or Nextcloud app account, see NextcloudAccount. */
 @Serializable
@@ -124,11 +136,16 @@ fun CloudsplitApp(
             if (!notificationPermissionAsked) {
                 RequestNotificationPermission(onAsked = { notificationPermissionAsked = true })
             }
+            val deletedBill by entry.savedStateHandle.getStateFlow<LongArray?>(DELETED_BILL_KEY, null)
+                .collectAsStateWithLifecycle()
             ProjectScreen(
                 projectId = projectId,
                 onBack = { navController.popBackStack() },
                 onAddBill = { navController.navigate(EditBillRoute(projectId)) },
                 onOpenBill = { navController.navigate(EditBillRoute(projectId, it)) },
+                onOpenTrash = { navController.navigate(TrashRoute(projectId)) },
+                deletedBill = deletedBill?.toDeletedBill(),
+                onDeletedBillShown = { entry.savedStateHandle[DELETED_BILL_KEY] = null },
             )
         }
         composable<EditBillRoute> { entry ->
@@ -136,7 +153,18 @@ fun CloudsplitApp(
             EditBillScreen(
                 projectId = route.projectId,
                 billId = route.billId,
-                onClose = { navController.popBackStack() },
+                onClose = { deleted ->
+                    if (deleted != null) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(DELETED_BILL_KEY, deleted.toLongArray())
+                    }
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<TrashRoute> { entry ->
+            TrashScreen(
+                projectId = entry.toRoute<TrashRoute>().projectId,
+                onBack = { navController.popBackStack() },
             )
         }
         composable<AccountProjectsRoute> { entry ->

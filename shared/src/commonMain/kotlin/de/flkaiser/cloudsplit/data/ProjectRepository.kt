@@ -137,6 +137,28 @@ data class BillDraft(
     val comment: String,
 )
 
+/** A bill that was just deleted, to take the deletion back. */
+data class DeletedBill(val projectId: Long, val billId: Long, val remoteId: Long?)
+
+/**
+ * A bill in the trash bin: on the server ([remoteId]), or deleted on this device and not uploaded
+ * yet ([localId]).
+ */
+data class TrashedBill(
+    val remoteId: Long?,
+    val localId: Long?,
+    val what: String,
+    val amount: Double,
+    /** Unix seconds */
+    val timestamp: Long,
+    val payerName: String,
+    val payerColor: String?,
+    val payerUserId: String?,
+    val categoryIcon: String?,
+) {
+    val pending: Boolean get() = localId != null
+}
+
 /** A bill someone else added on the server, found by a background sync. */
 data class NewBill(val what: String, val amount: Double, val payerName: String)
 
@@ -472,15 +494,104 @@ class ProjectRepository(
         }
     }
 
-    /** Deletes a bill on this device; [refresh] deletes it on the server. */
-    suspend fun deleteBill(billId: Long) = withContext(ioDispatcher) {
-        db.transaction {
-            val bill = db.billQueries.selectById(billId).executeAsOneOrNull() ?: return@transaction
-            if (bill.remote_id == null) {
-                db.billQueries.deleteById(billId)
-            } else {
-                db.billQueries.markDeleted(billId)
+    /**
+     * Deletes a bill on this device; [refresh] moves it to the trash bin on the server. Returns
+     * what [undoDelete] needs, or null if the bill doesn't exist.
+     */
+    suspend fun deleteBill(billId: Long): DeletedBill? = withContext(ioDispatcher) {
+        db.transactionWithResult {
+            val bill = db.billQueries.selectById(billId).executeAsOneOrNull() ?: return@transactionWithResult null
+            // Bills that never reached the server are only marked too, so the deletion can be undone;
+            // the next sync removes them.
+            db.billQueries.markDeleted(billId)
+            DeletedBill(bill.project_id, billId, bill.remote_id)
+        }
+    }
+
+    /**
+     * Takes a deletion back: on this device if it wasn't uploaded yet, otherwise by restoring the
+     * bill from the trash bin on the server.
+     */
+    suspend fun undoDelete(deleted: DeletedBill) = withContext(ioDispatcher) {
+        syncMutex.withLock {
+            val restoredHere = db.transactionWithResult {
+                val bill = db.billQueries.selectById(deleted.billId).executeAsOneOrNull()
+                if (bill?.sync_state == SyncState.DELETED) {
+                    db.billQueries.restoreLocal(deleted.billId)
+                    true
+                } else {
+                    false
+                }
             }
+            val remoteId = deleted.remoteId
+            if (!restoredHere && remoteId != null) restoreOnServer(deleted.projectId, remoteId)
+        }
+    }
+
+    /**
+     * Bills in the project's trash bin on the server, plus deletions not uploaded yet; newest first.
+     * Payers the device doesn't know show with an empty name.
+     */
+    suspend fun trash(projectId: Long): List<TrashedBill> = withContext(ioDispatcher) {
+        val project = db.projectQueries.selectById(projectId).executeAsOne()
+        val remote = api.getTrashedBills(project.access())
+        val members = db.memberQueries.selectByProject(projectId).executeAsList()
+            .filter { it.remote_id != null }.associateBy { it.remote_id!! }
+        val categories = db.categoryQueries.selectCategories(projectId).executeAsList().associateBy { it.remote_id }
+        val local = db.billQueries.pendingDeletions(projectId).executeAsList().map {
+            TrashedBill(
+                remoteId = null, localId = it.id, what = it.what, amount = it.amount, timestamp = it.timestamp,
+                payerName = it.payer_name, payerColor = it.payer_color, payerUserId = it.payer_user_id,
+                categoryIcon = categoryIcon(it.category_id, it.category_icon),
+            )
+        }
+        val server = remote.map { bill ->
+            val payer = members[bill.payerId]
+            TrashedBill(
+                remoteId = bill.id, localId = null, what = bill.what, amount = bill.amount, timestamp = bill.timestamp,
+                payerName = payer?.name.orEmpty(), payerColor = payer?.color, payerUserId = payer?.user_id,
+                categoryIcon = categoryIcon(bill.categoryId, bill.categoryId?.let { categories[it]?.icon }),
+            )
+        }
+        (local + server).sortedWith(compareByDescending<TrashedBill> { it.timestamp }.thenByDescending { it.remoteId })
+    }
+
+    private fun categoryIcon(categoryId: Long?, icon: String?): String? =
+        if (categoryId == REIMBURSEMENT_CATEGORY_ID) REIMBURSEMENT_ICON else icon
+
+    /** Takes a bill out of the trash bin, on the server or on this device. */
+    suspend fun restoreFromTrash(projectId: Long, bill: TrashedBill) = withContext(ioDispatcher) {
+        syncMutex.withLock {
+            when {
+                bill.localId != null -> db.billQueries.restoreLocal(bill.localId)
+                bill.remoteId != null -> restoreOnServer(projectId, bill.remoteId)
+                else -> Unit
+            }
+        }
+    }
+
+    /** Deletes a bill in the server's trash bin for good. */
+    suspend fun deleteFromTrash(projectId: Long, remoteId: Long) = withContext(ioDispatcher) {
+        val project = db.projectQueries.selectById(projectId).executeAsOne()
+        // Cospend deletes a bill that already is in the trash bin for good.
+        api.deleteBill(project.access(), remoteId)
+    }
+
+    /** Deletes every bill in the server's trash bin for good. */
+    suspend fun emptyTrash(projectId: Long) = withContext(ioDispatcher) {
+        val project = db.projectQueries.selectById(projectId).executeAsOne()
+        api.emptyTrash(project.access())
+    }
+
+    /** Restores the bill on the server, then syncs so it shows here again. Call with [syncMutex] held. */
+    private suspend fun restoreOnServer(projectId: Long, remoteId: Long) {
+        val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return
+        api.restoreBill(project.access(), remoteId)
+        val (access, _) = pull(projectId, full = false) ?: return
+        try {
+            push(projectId, access)
+        } catch (e: CospendException) {
+            // Other pending bills stay pending; the restore itself worked.
         }
     }
 

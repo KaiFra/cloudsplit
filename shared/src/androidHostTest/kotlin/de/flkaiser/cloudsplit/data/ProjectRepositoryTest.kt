@@ -35,6 +35,7 @@ class ProjectRepositoryTest {
         Fixtures.bill(10, 30.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
         Fixtures.bill(11, 60.0, payer = 2, owers = listOf(1, 2, 3), what = "Hotel"),
     )
+    private var trashResponse = Fixtures.bills(1700000100, listOf(10, 11))
     private val requestedUrls = mutableListOf<String>()
     /** Bill writes as "METHOD path-after-password body". */
     private val writes = mutableListOf<String>()
@@ -58,7 +59,11 @@ class ProjectRepositoryTest {
                 val data = if (request.method == HttpMethod.Post) "${nextBillId++}" else "\"\""
                 return@MockEngine respond(Fixtures.ocs(data), headers = json)
             }
-            val body = if (request.url.encodedPath.endsWith("/bills")) billsResponse else Fixtures.projectInfo()
+            val body = when {
+                !request.url.encodedPath.endsWith("/bills") -> Fixtures.projectInfo()
+                request.url.parameters["deleted"] == "1" -> trashResponse
+                else -> billsResponse
+            }
             respond(body, headers = json)
         })),
         ioDispatcher = Dispatchers.Unconfined,
@@ -289,6 +294,89 @@ class ProjectRepositoryTest {
         repository.deleteBill(billId)
         repository.refresh(id)
         assertTrue(writes.isEmpty())
+    }
+
+    @Test
+    fun deletionCanBeUndoneBeforeUpload() = runTest {
+        val id = repository.join(link)
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        val deleted = repository.deleteBill(hotel)!!
+
+        repository.undoDelete(deleted)
+        assertEquals(listOf("Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+
+        repository.refresh(id)
+        assertTrue(writes.none { it.startsWith("DELETE") }, writes.toString())
+    }
+
+    @Test
+    fun deletionCanBeUndoneAfterUpload() = runTest {
+        val id = repository.join(link)
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        val deleted = repository.deleteBill(hotel)!!
+        repository.refresh(id)
+        assertEquals(listOf("Pizza"), repository.observeBills(id).first().map { it.what })
+
+        // The server has the bill again once it is restored.
+        billsResponse = Fixtures.bills(
+            1700000300, listOf(10, 11), Fixtures.bill(11, 60.0, payer = 2, owers = listOf(1, 2, 3), what = "Hotel"),
+        )
+        repository.undoDelete(deleted)
+
+        assertEquals(listOf("DELETE bills/11", """PUT bills/11 {"deleted":0}"""), writes)
+        assertEquals(listOf("Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun deletingUnsyncedBillCanBeUndone() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        val billId = repository.saveBill(id, null, BillDraft("Gum", 1.0, m.getValue("Alice"), setOf(m.getValue("Alice")), 1, null, ""))
+        val deleted = repository.deleteBill(billId)!!
+        assertNull(deleted.remoteId)
+
+        repository.undoDelete(deleted)
+        repository.refresh(id)
+
+        assertTrue(writes.single().startsWith("""POST bills {"what":"Gum""""), writes.single())
+    }
+
+    @Test
+    fun trashListsServerBillsAndPendingDeletions() = runTest {
+        val id = repository.join(link)
+        trashResponse = Fixtures.bills(
+            1700000100, listOf(10, 11), Fixtures.bill(20, 12.0, payer = 2, owers = listOf(1), what = "Old", deleted = 1),
+        )
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.deleteBill(pizza)
+
+        val trash = repository.trash(id)
+
+        assertTrue(requestedUrls.last().endsWith("/bills?deleted=1"), requestedUrls.last())
+        assertEquals(listOf("Old" to "Bob", "Pizza" to "Alice"), trash.map { it.what to it.payerName })
+        assertEquals(20L, trash[0].remoteId)
+        assertEquals(pizza, trash[1].localId)
+        assertTrue(trash[1].pending)
+    }
+
+    @Test
+    fun trashedBillsCanBeRestoredAndDeleted() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.deleteBill(pizza)
+        val pending = repository.trash(id).single()
+        repository.restoreFromTrash(id, pending)
+        assertEquals(listOf("Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+
+        repository.restoreFromTrash(id, pending.copy(remoteId = 20, localId = null))
+        repository.deleteFromTrash(id, 21)
+        repository.emptyTrash(id)
+
+        // The restore on the server syncs, which also uploads Pizza, restored here before.
+        assertEquals(
+            listOf("""PUT bills/20 {"deleted":0}""", "PUT bills/10", "DELETE bills/21", "DELETE trash-bin"),
+            writes.map { if (it.startsWith("PUT bills/10 ")) "PUT bills/10" else it },
+        )
     }
 
     @Test
