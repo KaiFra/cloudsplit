@@ -47,6 +47,9 @@ DELETE FROM project WHERE id = ?;
 accounts:
 SELECT DISTINCT account_name, server_url FROM project WHERE account_name IS NOT NULL ORDER BY account_name;
 
+serverUrls:
+SELECT DISTINCT server_url FROM project ORDER BY server_url;
+
 summaries:
 SELECT
     p.id,
