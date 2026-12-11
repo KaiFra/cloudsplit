@@ -39,19 +39,20 @@ class CospendCsvTest {
             categories = listOf(CospendCsv.Category(5, "Food", "🍕", "#ff0000")),
         )
 
-        assertEquals(
-            """
-            name,weight,active,color
-            "Alice",1,1,"#ff0010"
-            "Bob ""B""",0.5,0,"#000000"
-
-            what,amount,date,timestamp,payer_name,payer_weight,payer_active,owers,repeat,repeatfreq,repeatallactive,repeatuntil,categoryid,paymentmode,paymentmodeid,comment,deleted
-            "Pizza, large",30,2023-11-14,1700000000,"Alice",1,1,"Alice,Bob ""B""",n,1,0,,5,n,0,"yummy",0
-
-            categoryname,categoryid,icon,color
-            "Food",5,"🍕","#ff0000"
-            """.trimIndent() + "\n",
-            csv,
-        )
+        // Not a raw string: the doubled quotes would end it.
+        val expected = listOf(
+            "name,weight,active,color",
+            "\"Alice\",1,1,\"#ff0010\"",
+            "\"Bob \"\"B\"\"\",0.5,0,\"#000000\"",
+            "",
+            "what,amount,date,timestamp,payer_name,payer_weight,payer_active,owers,repeat,repeatfreq,repeatallactive," +
+                "repeatuntil,categoryid,paymentmode,paymentmodeid,comment,deleted",
+            "\"Pizza, large\",30,2023-11-14,1700000000,\"Alice\",1,1,\"Alice,Bob \"\"B\"\"\",n,1,0,,5,n,0,\"yummy\",0",
+            "",
+            "categoryname,categoryid,icon,color",
+            "\"Food\",5,\"🍕\",\"#ff0000\"",
+            "",
+        ).joinToString("\n")
+        assertEquals(expected, csv)
     }
 }
