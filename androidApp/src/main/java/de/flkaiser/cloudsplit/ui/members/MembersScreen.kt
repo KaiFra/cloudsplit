@@ -198,7 +198,7 @@ private const val NEW_MEMBER = -1L
 private fun MemberRow(member: MemberOption, onClick: (() -> Unit)?) {
     val details = buildList {
         add(stringResource(R.string.member_weight, formatWeight(member.weight)))
-        if (!member.activated) add(stringResource(R.string.member_deactivated))
+        if (!member.activated) add(stringResource(R.string.member_state_deactivated))
     }.joinToString(" · ")
     ListItem(
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
