@@ -1,6 +1,12 @@
 package de.flkaiser.cloudsplit.ui.join
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -30,10 +36,14 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -75,6 +85,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
@@ -122,6 +133,43 @@ fun JoinProjectScreen(
     val context = LocalContext.current
     val alreadyJoinedMessage = stringResource(R.string.join_already_joined)
 
+    var scanning by rememberSaveable { mutableStateOf(false) }
+    val cameraDeniedMessage = stringResource(R.string.scan_camera_denied)
+    val openSettingsLabel = stringResource(R.string.scan_open_settings)
+    val requestCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            scanning = true
+        } else {
+            scope.launch {
+                val result = snackbarHostState.showSnackbar(
+                    cameraDeniedMessage, actionLabel = openSettingsLabel, duration = SnackbarDuration.Long,
+                )
+                // Once denied twice, Android no longer asks; the permission can only be granted in the settings.
+                if (result == SnackbarResult.ActionPerformed) {
+                    context.startActivity(
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                    )
+                }
+            }
+        }
+    }
+    val onScan: () -> Unit = {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
+            scanning = true
+        } else {
+            requestCamera.launch(Manifest.permission.CAMERA)
+        }
+    }
+    if (scanning) {
+        QrScannerDialog(
+            onScanned = {
+                scanning = false
+                viewModel.setScannedLink(it)
+            },
+            onDismiss = { scanning = false },
+        )
+    }
+
     LaunchedEffect(state.joinedProjectId) {
         val projectId = state.joinedProjectId ?: return@LaunchedEffect
         if (state.alreadyJoined) Toast.makeText(context, alreadyJoinedMessage, Toast.LENGTH_SHORT).show()
@@ -147,6 +195,7 @@ fun JoinProjectScreen(
         onRecentAccount = { onAccountChosen(it.account.name) },
         onModeChange = viewModel::setMode,
         onLinkTextChange = viewModel::setLinkText,
+        onScan = onScan,
         onLinkPasswordChange = viewModel::setLinkPassword,
         onServerChange = viewModel::setServer,
         onProjectIdChange = viewModel::setProjectId,
@@ -167,6 +216,7 @@ private fun JoinProjectContent(
     onRecentAccount: (RecentAccount) -> Unit,
     onModeChange: (JoinMode) -> Unit,
     onLinkTextChange: (String) -> Unit,
+    onScan: () -> Unit,
     onLinkPasswordChange: (String) -> Unit,
     onServerChange: (String) -> Unit,
     onProjectIdChange: (String) -> Unit,
@@ -227,7 +277,7 @@ private fun JoinProjectContent(
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (state.mode) {
-                    JoinMode.Link -> LinkInput(state, onLinkTextChange, onLinkPasswordChange)
+                    JoinMode.Link -> LinkInput(state, onLinkTextChange, onScan, onLinkPasswordChange)
                     JoinMode.Manual -> ManualInput(state, onServerChange, onProjectIdChange, onPasswordChange)
                 }
             }
@@ -360,6 +410,7 @@ private val INVALID_LINK_DELAY = 1.seconds
 private fun LinkInput(
     state: JoinUiState,
     onLinkTextChange: (String) -> Unit,
+    onScan: () -> Unit,
     onLinkPasswordChange: (String) -> Unit,
 ) {
     val clipboard = LocalClipboard.current
@@ -411,6 +462,12 @@ private fun LinkInput(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
     )
+    if (state.parsedLink == null) {
+        FilledTonalButton(onClick = onScan, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, Modifier.size(18.dp))
+            Text(stringResource(R.string.join_scan_qr), Modifier.padding(start = 8.dp))
+        }
+    }
     // Web share links never contain the password, but the share may still have one.
     if (state.parsedLink?.password?.isEmpty() == true) {
         PasswordField(
@@ -532,7 +589,7 @@ private fun JoinProjectPreview() {
                 RecentAccount(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com"), "kai", loggedIn = true),
             ),
             snackbarHostState = remember { SnackbarHostState() },
-            onBack = {}, onChooseAccount = {}, onLogin = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onLinkPasswordChange = {},
+            onBack = {}, onChooseAccount = {}, onLogin = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onScan = {}, onLinkPasswordChange = {},
             onServerChange = {}, onProjectIdChange = {}, onPasswordChange = {}, onJoin = {},
         )
     }

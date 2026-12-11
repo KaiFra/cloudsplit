@@ -109,6 +109,8 @@ class JoinProjectViewModel(
     }
 
     fun setLinkText(value: String) = _state.update { it.copy(linkText = value) }
+    /** A link from the QR scanner: shown in the link input, whichever input was open. */
+    fun setScannedLink(value: String) = _state.update { it.copy(mode = JoinMode.Link, linkText = value) }
     fun setLinkPassword(value: String) = _state.update { it.copy(linkPassword = value) }
     fun setServer(value: String) = _state.update { it.copy(server = value) }
     fun setProjectId(value: String) = _state.update { it.copy(projectId = value) }

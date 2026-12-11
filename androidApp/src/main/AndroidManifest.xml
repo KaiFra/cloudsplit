@@ -3,6 +3,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Scanning QR codes on the join screen; joining works without a camera, too. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:name=".CloudsplitApplication"
@@ -31,6 +34,28 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="cospend" />
                 <data android:scheme="cospend+http" />
+            </intent-filter>
+            <!-- Cospend's web share links (…/apps/cospend/s/<token>) on any server. They can't be verified as
+                 App Links, so Android 12 and later open them in the browser unless chosen explicitly. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="*" />
+                <!-- ".*" doesn't backtrack, so it stands for one path segment here: up to three before "apps",
+                     e.g. /nextcloud/index.php/apps/cospend/s/<token>. -->
+                <data android:pathPattern="/apps/cospend/s/.*" />
+                <data android:pathPattern="/.*/apps/cospend/s/.*" />
+                <data android:pathPattern="/.*/.*/apps/cospend/s/.*" />
+                <data android:pathPattern="/.*/.*/.*/apps/cospend/s/.*" />
+            </intent-filter>
+            <!-- Share a message with a project link to Cloudsplit to join, see MainActivity.handleIntent. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <!-- Runs the Nextcloud app's account chooser, see AccountPickerActivity. -->

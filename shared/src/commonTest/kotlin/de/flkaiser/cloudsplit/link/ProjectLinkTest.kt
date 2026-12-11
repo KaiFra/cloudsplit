@@ -118,4 +118,27 @@ class ProjectLinkTest {
         assertEquals("https://example.com/nc/index.php/apps/cospend/s/trip", link.toWebLink())
         assertEquals(link.copy(password = ""), ProjectLink.parse(link.toWebLink()))
     }
+
+    @Test
+    fun findsLinkInSharedText() {
+        assertEquals(
+            "https://cloud.example.com/index.php/apps/cospend/s/abc123",
+            ProjectLink.findLink("Join our trip:\nhttps://cloud.example.com/index.php/apps/cospend/s/abc123."),
+        )
+        assertEquals(
+            "cospend://cloud.example.com/trip/secret",
+            ProjectLink.findLink("Trip (cospend://cloud.example.com/trip/secret)"),
+        )
+        assertEquals(
+            "cospend://cloud.example.com/trip/pass.",
+            ProjectLink.findLink("cospend://cloud.example.com/trip/pass."),
+        )
+        assertEquals("cospend://cloud.example.com/42/", ProjectLink.findLink("old link cospend://cloud.example.com/42/"))
+    }
+
+    @Test
+    fun findsNoLinkInOtherText() {
+        assertNull(ProjectLink.findLink("See https://example.com/photos and bring cash"))
+        assertNull(ProjectLink.findLink(""))
+    }
 }
