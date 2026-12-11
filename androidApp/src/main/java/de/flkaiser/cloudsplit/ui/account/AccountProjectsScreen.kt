@@ -1,15 +1,20 @@
 package de.flkaiser.cloudsplit.ui.account
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -17,8 +22,10 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.NoAccounts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,6 +35,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,13 +62,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.data.DiscoveredProject
 import de.flkaiser.cloudsplit.link.NextcloudAccount
 import de.flkaiser.cloudsplit.nextcloud.AccountInfo
 import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.common.errorDetails
 import de.flkaiser.cloudsplit.ui.common.errorMessage
+import de.flkaiser.cloudsplit.ui.common.errorSummary
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 
 /** The Cospend projects of a Nextcloud app account, to join them without share links. */
@@ -102,8 +114,7 @@ fun AccountProjectsScreen(accountName: String, onBack: () -> Unit, onOpenProject
     val error = state.error
     val errorText = error?.let { errorMessage(it) }
     LaunchedEffect(error) {
-        // Without an account the screen itself explains it.
-        if (errorText != null && viewModel.account != null) {
+        if (errorText != null) {
             snackbarHostState.showSnackbar(errorText, withDismissAction = true)
             viewModel.dismissError()
         }
@@ -165,22 +176,18 @@ private fun AccountProjectsContent(
     ) { padding ->
         val projects = state.projects
         when {
-            account == null -> Message(
-                Icons.Outlined.CloudOff,
-                stringResource(R.string.account_unavailable_title),
-                stringResource(R.string.error_account_unavailable),
-                Modifier.padding(padding),
-            )
             projects == null && state.loading -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
                 CircularProgressIndicator()
             }
-            projects == null -> Message(
-                Icons.Outlined.CloudOff,
-                stringResource(R.string.account_projects_failed),
-                text = null,
-                modifier = Modifier.padding(padding),
-                action = { Button(onClick = onRefresh) { Text(stringResource(R.string.action_retry)) } },
-            )
+            projects == null -> Box(Modifier.fillMaxSize().padding(padding), Alignment.Center) {
+                LoadFailed(
+                    account = account,
+                    error = state.loadError ?: CospendException(CospendException.Kind.Server),
+                    onRetry = onRefresh,
+                    onChooseAccount = onBack,
+                )
+            }
+            account == null -> Unit
             else -> LazyColumn(
                 contentPadding = PaddingValues(
                     start = 16.dp, end = 16.dp,
@@ -254,22 +261,65 @@ private fun ProjectCard(project: DiscoveredProject, joining: Boolean, onJoin: ()
     }
 }
 
+/**
+ * Why the projects couldn't be loaded, in place of the list, with what the user can do about it.
+ * [account] null if it is gone: then only choosing an account again helps.
+ */
+@Composable
+private fun LoadFailed(account: AccountInfo?, error: Throwable, onRetry: () -> Unit, onChooseAccount: () -> Unit) {
+    val kind = (error as? CospendException)?.kind
+    val unavailable = account == null || kind == CospendException.Kind.AccountUnavailable
+    Message(
+        icon = if (unavailable) Icons.Outlined.NoAccounts else Icons.Outlined.CloudOff,
+        title = stringResource(if (unavailable) R.string.account_unavailable_title else R.string.account_projects_failed),
+        text = when {
+            account == null -> stringResource(R.string.error_account_unavailable)
+            unavailable && account.loggedIn -> stringResource(R.string.account_unavailable_login)
+            unavailable -> stringResource(R.string.account_unavailable_app)
+            // The generic text asks to check the server address, which the user didn't type here.
+            kind == CospendException.Kind.NotFound -> stringResource(R.string.account_projects_no_cospend)
+            else -> errorSummary(error)
+        },
+        // The reason the Nextcloud app or the server gave, for when the text above doesn't help.
+        details = if (account == null) null else errorDetails(error),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (unavailable) {
+                OutlinedButton(onClick = onChooseAccount) { Text(stringResource(R.string.action_choose_account)) }
+            }
+            if (account != null) {
+                Button(onClick = onRetry) {
+                    Icon(Icons.Filled.Refresh, contentDescription = null, Modifier.size(ButtonDefaults.IconSize))
+                    Text(stringResource(R.string.action_retry), Modifier.padding(start = ButtonDefaults.IconSpacing))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun Message(
     icon: ImageVector,
     title: String,
     text: String?,
     modifier: Modifier = Modifier,
+    details: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+        Box(
+            Modifier.size(96.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(48.dp), tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.height(24.dp))
         Text(title, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
         if (text != null) {
+            Spacer(Modifier.height(8.dp))
             Text(
                 text,
                 style = MaterialTheme.typography.bodyMedium,
@@ -277,7 +327,39 @@ private fun Message(
                 textAlign = TextAlign.Center,
             )
         }
-        action?.invoke()
+        if (details != null) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                details,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.surfaceContainer)
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
+        if (action != null) {
+            Spacer(Modifier.height(24.dp))
+            action()
+        }
+    }
+}
+
+@Preview
+@Composable
+private fun AccountProjectsFailedPreview() {
+    CloudsplitTheme(dynamicColor = false) {
+        AccountProjectsContent(
+            account = AccountInfo(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com"), "kai"),
+            state = AccountProjectsUiState(
+                loading = false,
+                loadError = CospendException(CospendException.Kind.AccountUnavailable, "Token mismatch"),
+            ),
+            snackbarHostState = remember { SnackbarHostState() },
+            onBack = {}, onRefresh = {}, onJoin = {}, onJoinAll = {}, onOpenProject = {}, onLogOut = {},
+        )
     }
 }
 

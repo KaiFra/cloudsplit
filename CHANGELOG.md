@@ -13,6 +13,10 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Log in to Nextcloud without the Nextcloud app: enter the server address, log in in the browser (two-factor authentication included) and see all your Cospend projects. Cloudsplit gets its own app password, stored encrypted on the device, and never sees your password
 - Log out of such an account in its project list; this also revokes the app password on the server
 
+### Changed
+
+- When the projects of a Nextcloud account can't be loaded, the screen explains why and what to do, instead of a message at the bottom that disappears
+
 ### Fixed
 
 - Choosing an account of the Nextcloud app again no longer fails with "The Nextcloud account isn't available" until the app is restarted

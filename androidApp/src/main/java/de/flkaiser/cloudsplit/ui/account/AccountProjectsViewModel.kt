@@ -26,6 +26,8 @@ data class AccountProjectsUiState(
     val joining: Set<String> = emptySet(),
     /** Shown once, then dismissed. */
     val error: Throwable? = null,
+    /** Why the projects couldn't be loaded at all; the screen shows it in place of the list. */
+    val loadError: Throwable? = null,
     /** Set after logging out; the screen closes. */
     val loggedOut: Boolean = false,
 ) {
@@ -50,7 +52,7 @@ class AccountProjectsViewModel(
         if (account == null) {
             AccountProjectsUiState(
                 loading = false,
-                error = CospendException(CospendException.Kind.AccountUnavailable),
+                loadError = CospendException(CospendException.Kind.AccountUnavailable),
             )
         } else {
             AccountProjectsUiState()
@@ -68,11 +70,14 @@ class AccountProjectsViewModel(
         viewModelScope.launch {
             try {
                 val projects = repository.discoverProjects(account.account)
-                _state.update { it.copy(loading = false, projects = projects) }
+                _state.update { it.copy(loading = false, projects = projects, loadError = null) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e) }
+                // With a list already shown, a failed refresh only gets a snackbar.
+                _state.update {
+                    if (it.projects == null) it.copy(loading = false, loadError = e) else it.copy(loading = false, error = e)
+                }
             }
         }
     }

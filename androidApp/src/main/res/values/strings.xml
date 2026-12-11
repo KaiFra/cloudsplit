@@ -43,6 +43,10 @@
     <string name="account_projects_failed">Couldn’t load the projects</string>
     <string name="account_project_archived">Archived</string>
     <string name="account_unavailable_title">Account not available</string>
+    <string name="account_unavailable_login">Cloudsplit’s login to this account is no longer valid, for example because it was revoked in Nextcloud’s security settings. Log in again.</string>
+    <string name="account_unavailable_app">The Nextcloud app couldn’t be used for this account. Check that it is installed and signed in, then choose the account again.</string>
+    <string name="account_projects_no_cospend">This account can’t use Cospend. Check that Cospend is installed on the server and enabled for you.</string>
+    <string name="action_choose_account">Choose account</string>
     <string name="action_join_all">Join all</string>
     <string name="action_open">Open</string>
     <string name="action_retry">Try again</string>
