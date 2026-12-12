@@ -198,6 +198,14 @@
         <item quantity="other">%1$d new bills in %2$s</item>
     </plurals>
     <string name="notification_more">+%d more</string>
+    <string name="notification_channel_bill_changes">Changed and deleted bills</string>
+    <string name="notification_channel_bill_changes_description">Bills that others changed or deleted in your projects</string>
+    <string name="notification_bill_changed">Changed: %1$s</string>
+    <string name="notification_bill_deleted">Deleted: %1$s</string>
+    <plurals name="notification_bill_changes_title">
+        <item quantity="one">%1$d bill changed in %2$s</item>
+        <item quantity="other">%1$d bills changed in %2$s</item>
+    </plurals>
 
     <string name="stats_empty">No spending yet</string>
     <plurals name="stats_total">
@@ -243,7 +251,7 @@
     <string name="color_hue">Hue</string>
     <string name="color_swatch">Color %s</string>
     <string name="settings_notifications">Notifications</string>
-    <string name="settings_notifications_text">Choose how new bills are announced</string>
+    <string name="settings_notifications_text">Choose how new, changed and deleted bills are announced</string>
 
     <string name="leave_title">Leave project?</string>
     <string name="leave_text">The project is removed from this device only. It stays on the server, and you can join again with the share link.</string>

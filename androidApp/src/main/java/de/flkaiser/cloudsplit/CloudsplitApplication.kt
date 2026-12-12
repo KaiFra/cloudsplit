@@ -27,7 +27,7 @@ class CloudsplitApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        BillNotifications.createChannel(this)
+        BillNotifications.createChannels(this)
         container.syncSettings.applySchedule()
     }
 }

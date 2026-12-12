@@ -13,27 +13,40 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import de.flkaiser.cloudsplit.MainActivity
 import de.flkaiser.cloudsplit.R
+import de.flkaiser.cloudsplit.data.NewBill
 import de.flkaiser.cloudsplit.data.SyncResult
 import de.flkaiser.cloudsplit.ui.common.Format
 
-/** One notification per project about bills that others added. */
+/**
+ * Per project, one notification about bills that others added and one about bills they changed or
+ * deleted. Each kind has its own channel, so they can be turned off separately in the system settings.
+ */
 object BillNotifications {
-    private const val CHANNEL_ID = "new_bills"
-    private const val TAG = "project"
+    private const val CHANNEL_NEW = "new_bills"
+    private const val CHANNEL_CHANGES = "bill_changes"
+    private const val TAG_NEW = "project"
+    private const val TAG_CHANGES = "project_changes"
     private const val MAX_LINES = 5
 
-    fun createChannel(context: Context) {
-        val channel = NotificationChannel(
-            CHANNEL_ID,
-            context.getString(R.string.notification_channel_new_bills),
-            NotificationManager.IMPORTANCE_DEFAULT,
-        ).apply { description = context.getString(R.string.notification_channel_new_bills_description) }
-        context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+    fun createChannels(context: Context) {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_NEW,
+                context.getString(R.string.notification_channel_new_bills),
+                NotificationManager.IMPORTANCE_DEFAULT,
+            ).apply { description = context.getString(R.string.notification_channel_new_bills_description) },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_CHANGES,
+                context.getString(R.string.notification_channel_bill_changes),
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply { description = context.getString(R.string.notification_channel_bill_changes_description) },
+        )
     }
 
     fun show(context: Context, projectId: Long, result: SyncResult) {
-        val bills = result.newBills
-        if (bills.isEmpty()) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -41,25 +54,52 @@ object BillNotifications {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
 
-        val lines = bills.map {
-            context.getString(
-                R.string.notification_bill_line, it.payerName, Format.money(it.amount, result.currencyName), it.what,
+        val newLines = result.newBills.map { line(context, it, result.currencyName) }
+        if (newLines.isNotEmpty()) {
+            val title = context.resources.getQuantityString(
+                R.plurals.notification_new_bills_title, newLines.size, newLines.size, result.projectName,
             )
+            notify(context, manager, CHANNEL_NEW, TAG_NEW, projectId, result.projectName, title, newLines)
         }
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+
+        val changeLines = result.changedBills.map {
+            context.getString(R.string.notification_bill_changed, line(context, it, result.currencyName))
+        } + result.deletedBills.map {
+            context.getString(R.string.notification_bill_deleted, line(context, it, result.currencyName))
+        }
+        if (changeLines.isNotEmpty()) {
+            val title = context.resources.getQuantityString(
+                R.plurals.notification_bill_changes_title, changeLines.size, changeLines.size, result.projectName,
+            )
+            notify(context, manager, CHANNEL_CHANGES, TAG_CHANGES, projectId, result.projectName, title, changeLines)
+        }
+    }
+
+    private fun line(context: Context, bill: NewBill, currency: String): String =
+        context.getString(R.string.notification_bill_line, bill.payerName, Format.money(bill.amount, currency), bill.what)
+
+    /** A single line shows under the project name, several as a list under [title]. */
+    private fun notify(
+        context: Context,
+        manager: NotificationManagerCompat,
+        channel: String,
+        tag: String,
+        projectId: Long,
+        projectName: String,
+        title: String,
+        lines: List<String>,
+    ) {
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(openProjectIntent(context, projectId))
             .setAutoCancel(true)
-            .setNumber(bills.size)
-        if (bills.size == 1) {
+            .setNumber(lines.size)
+        if (lines.size == 1) {
             builder
-                .setContentTitle(result.projectName)
+                .setContentTitle(projectName)
                 .setContentText(lines.single())
                 .setStyle(NotificationCompat.BigTextStyle().bigText(lines.single()))
         } else {
-            val title = context.resources.getQuantityString(
-                R.plurals.notification_new_bills_title, bills.size, bills.size, result.projectName,
-            )
             val style = NotificationCompat.InboxStyle().setBigContentTitle(title)
             lines.take(MAX_LINES).forEach { style.addLine(it) }
             if (lines.size > MAX_LINES) {
@@ -71,7 +111,7 @@ object BillNotifications {
                 .setStyle(style)
         }
         try {
-            manager.notify(TAG, projectId.toInt(), builder.build())
+            manager.notify(tag, projectId.toInt(), builder.build())
         } catch (e: SecurityException) {
             // Permission revoked in the meantime.
         }

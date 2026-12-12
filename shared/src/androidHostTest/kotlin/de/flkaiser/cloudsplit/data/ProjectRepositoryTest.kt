@@ -128,7 +128,7 @@ class ProjectRepositoryTest {
     @Test
     fun backgroundSyncReportsNewBills() = runTest {
         val id = repository.join(link)
-        // Pizza changed, Taxi is new: only Taxi is reported.
+        // Pizza changed, Taxi is new.
         billsResponse = Fixtures.bills(
             1700000200, listOf(10, 11, 12),
             Fixtures.bill(10, 40.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
@@ -138,7 +138,47 @@ class ProjectRepositoryTest {
 
         assertEquals("Trip", result.projectName)
         assertEquals(listOf(NewBill("Taxi", 8.0, "Bob")), result.newBills)
+        assertEquals(listOf(NewBill("Pizza", 40.0, "Alice")), result.changedBills)
+        assertTrue(result.deletedBills.isEmpty())
         assertEquals(listOf("Taxi", "Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun backgroundSyncReportsDeletedBills() = runTest {
+        val id = repository.join(link)
+        // Hotel is gone from the server, Pizza was moved to the trash bin.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10),
+            Fixtures.bill(10, 30.0, payer = 1, owers = listOf(1, 2), what = "Pizza", deleted = 1),
+        )
+
+        val result = repository.syncInBackground(id)!!
+
+        assertEquals(setOf(NewBill("Pizza", 30.0, "Alice"), NewBill("Hotel", 60.0, "Bob")), result.deletedBills.toSet())
+        assertTrue(result.newBills.isEmpty())
+        assertTrue(result.changedBills.isEmpty())
+        assertTrue(repository.observeBills(id).first().isEmpty())
+    }
+
+    @Test
+    fun backgroundSyncDoesNotReportOwnChanges() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.saveBill(id, pizza, repository.loadBill(pizza)!!.copy(amount = 35.0))
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        repository.deleteBill(hotel)
+        repository.refresh(id)
+        // The server answers with what this device uploaded.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10),
+            Fixtures.bill(10, 35.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
+        )
+
+        val result = repository.syncInBackground(id)!!
+
+        assertTrue(result.newBills.isEmpty())
+        assertTrue(result.changedBills.isEmpty(), result.changedBills.toString())
+        assertTrue(result.deletedBills.isEmpty(), result.deletedBills.toString())
     }
 
     @Test
