@@ -2,6 +2,7 @@ package de.flkaiser.cloudsplit.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class CospendCsvTest {
 
@@ -37,10 +38,14 @@ class CospendCsvTest {
                 CospendCsv.Bill("Pizza, large", 30.0, 1700000000, alice, listOf("Alice", "Bob \"B\""), "n", 5, 0, "yummy"),
             ),
             categories = listOf(CospendCsv.Category(5, "Food", "🍕", "#ff0000")),
+            currencyName = "€",
         )
 
         // Not a raw string: the doubled quotes would end it.
         val expected = listOf(
+            "\uFEFF,currencyname,exchange_rate",
+            ",\"€\",1",
+            "",
             "name,weight,active,color",
             "\"Alice\",1,1,\"#ff0010\"",
             "\"Bob \"\"B\"\"\",0.5,0,\"#000000\"",
@@ -54,5 +59,11 @@ class CospendCsvTest {
             "",
         ).joinToString("\n")
         assertEquals(expected, csv)
+    }
+
+    @Test
+    fun startsWithByteOrderMarkOutsideCospendsColumnNames() {
+        val csv = CospendCsv.export(members = emptyList(), bills = emptyList())
+        assertTrue(csv.startsWith("\uFEFF,currencyname,exchange_rate\n\nname,weight,active,color\n"), csv)
     }
 }

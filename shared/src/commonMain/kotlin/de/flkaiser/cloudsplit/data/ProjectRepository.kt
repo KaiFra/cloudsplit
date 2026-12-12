@@ -756,6 +756,7 @@ class ProjectRepository(
      * uploaded yet are included, deleted bills are not).
      */
     suspend fun exportCsv(projectId: Long): String = withContext(ioDispatcher) {
+        val currencyName = db.projectQueries.selectById(projectId).executeAsOneOrNull()?.currency_name.orEmpty()
         val members = db.memberQueries.selectByProject(projectId).executeAsList()
         val csvMembers = members.associate { it.id to CospendCsv.Member(it.name, it.weight, it.activated, it.color) }
         val owers = db.billQueries.sharesForProject(projectId).executeAsList()
@@ -781,6 +782,7 @@ class ProjectRepository(
                 .map { CospendCsv.Category(it.remote_id, it.name, it.icon, it.color) },
             paymentModes = db.categoryQueries.selectPaymentModes(projectId).executeAsList()
                 .map { CospendCsv.Category(it.remote_id, it.name, it.icon, it.color) },
+            currencyName = currencyName,
         )
     }
 

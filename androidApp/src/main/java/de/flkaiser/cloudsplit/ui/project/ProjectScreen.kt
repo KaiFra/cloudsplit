@@ -5,7 +5,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.runtime.rememberCoroutineScope
+import android.net.Uri
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -167,15 +170,16 @@ fun ProjectScreen(
     }
 
     val scope = rememberCoroutineScope()
-    val exportedText = stringResource(R.string.export_done)
     val exportFailedText = stringResource(R.string.export_failed)
+    var exportedFile by remember { mutableStateOf<Uri?>(null) }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
             val ok = try {
                 val csv = container.repository.exportCsv(projectId)
                 withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { it.write(csv.toByteArray()) }
+                    // "wt" truncates when an existing file is overwritten.
+                    context.contentResolver.openOutputStream(uri, "wt")?.use { it.write(csv.toByteArray(Charsets.UTF_8)) }
                         ?: throw java.io.IOException("Can't write $uri")
                 }
                 true
@@ -184,8 +188,15 @@ fun ProjectScreen(
             } catch (e: Exception) {
                 false
             }
-            snackbarHostState.showSnackbar(if (ok) exportedText else exportFailedText)
+            if (ok) exportedFile = uri else snackbarHostState.showSnackbar(exportFailedText)
         }
+    }
+    exportedFile?.let { uri ->
+        ExportDoneDialog(
+            onOpenFolder = { exportedFile = null; ExportedFile.openFolder(context, uri) },
+            onShare = { exportedFile = null; ExportedFile.share(context, uri) },
+            onDismiss = { exportedFile = null },
+        )
     }
 
     CompositionLocalProvider(LocalAvatarSource provides project?.let { AvatarSource(it.serverUrl, it.accountName) }) {
@@ -289,8 +300,16 @@ internal fun ProjectContent(
                         Column {
                             Text(project?.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             project?.lastSyncedAt?.let {
+                                // Ticks so "synced 5 minutes ago" stays true while the screen is open.
+                                val now by produceState(System.currentTimeMillis()) {
+                                    while (true) {
+                                        delay(30_000)
+                                        value = System.currentTimeMillis()
+                                    }
+                                }
                                 Text(
-                                    stringResource(R.string.project_synced, Format.relativeTime(it)),
+                                    if (now - it < 60_000) stringResource(R.string.project_synced_now)
+                                    else stringResource(R.string.project_synced, Format.relativeTime(it, now)),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

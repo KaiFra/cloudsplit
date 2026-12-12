@@ -82,6 +82,7 @@
         <item quantity="other">%d Ausgaben</item>
     </plurals>
     <string name="project_synced">Synchronisiert %s</string>
+    <string name="project_synced_now">Gerade synchronisiert</string>
 
     <string name="tab_bills">Ausgaben</string>
     <string name="tab_balances">Salden</string>
@@ -199,6 +200,9 @@
     <string name="action_export_csv">Als CSV exportieren</string>
     <string name="export_done">Projekt exportiert</string>
     <string name="export_failed">Die Datei konnte nicht gespeichert werden</string>
+    <string name="export_done_text">Die CSV-Datei ist gespeichert. Öffne ihren Ordner oder schicke sie jemandem.</string>
+    <string name="action_open_folder">Ordner öffnen</string>
+    <string name="export_no_app">Keine App kann das öffnen</string>
 
     <string name="action_members">Mitglieder</string>
     <string name="action_add_member">Mitglied hinzufügen</string>

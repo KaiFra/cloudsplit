@@ -20,12 +20,15 @@ The section of a version is used as the text of its [GitHub release](https://git
 - German translation, including the app color settings. On Android 13 and later the app language can be chosen in the system settings
 - F-Droid store texts in English and German
 
+### Fixed
+
+- Umlauts and other special characters in CSV exports show correctly in Excel: the file now starts with a UTF-8 byte order mark (placed so that Cospend can still import it)
+
 ### Changed
 
 - Errors from a missing permission, e.g. changing members without maintainer access, no longer only mention a wrong share link or password
-
-### Changed
-
+- After a CSV export, open the folder of the file or share it right away
+- "Synced …" under the project name reads "synced just now" instead of "0 minutes ago", stays up to date while the project is open, and in German no longer capitalizes "vor"
 - The background sync interval in the settings is a slider instead of a list, to keep the settings short
 
 ## [0.5.0] - 2026-12-11

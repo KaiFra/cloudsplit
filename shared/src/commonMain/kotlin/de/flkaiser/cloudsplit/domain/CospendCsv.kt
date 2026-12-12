@@ -35,8 +35,16 @@ object CospendCsv {
         bills: List<Bill>,
         categories: List<Category> = emptyList(),
         paymentModes: List<Category> = emptyList(),
+        currencyName: String = "",
     ): String = buildString {
-        append("name,weight,active,color\n")
+        // Excel reads CSV as the system's ANSI code page unless the file starts with a UTF-8 byte order
+        // mark, which turns umlauts into "Ã¤". Cospend's import doesn't strip the mark, so it must not stick
+        // to a column name it needs: it goes into an extra unnamed first column of the currency section,
+        // which Cospend ignores.
+        append(BOM).append(",currencyname,exchange_rate\n")
+        if (currencyName.isNotBlank()) append(',').append(quote(currencyName)).append(",1\n")
+
+        append("\nname,weight,active,color\n")
         for (member in members) {
             append(quote(member.name)).append(',')
                 .append(number(member.weight)).append(',')
@@ -70,6 +78,9 @@ object CospendCsv {
             paymentModes.forEach { appendCategory(it) }
         }
     }
+
+    /** UTF-8 byte order mark, see [export]. */
+    const val BOM = "\uFEFF"
 
     private fun StringBuilder.appendCategory(category: Category) {
         append(quote(category.name)).append(',')
