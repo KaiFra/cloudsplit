@@ -20,15 +20,15 @@ object CospendCsv {
         val owerNames: List<String>,
         /** Cospend's repeat code, "n" for none. */
         val repeat: String,
-        val repeatFreq: Long = 1,
-        /** YYYY-MM-DD, null for forever */
-        val repeatUntil: String? = null,
-        val repeatAllActive: Boolean = false,
         /** 0 for none */
         val categoryId: Long,
         /** 0 for none */
         val paymentModeId: Long,
         val comment: String,
+        val repeatFreq: Long = 1,
+        /** YYYY-MM-DD, null for forever */
+        val repeatUntil: String? = null,
+        val repeatAllActive: Boolean = false,
     )
 
     /** Categories and payment modes share one shape. */
