@@ -90,6 +90,11 @@ data class BillDto(
     @SerialName("payer_id") val payerId: Long,
     val owerIds: List<Long> = emptyList(),
     val repeat: String? = null,
+    /** Every n days, weeks, months or years. */
+    @SerialName("repeatfreq") val repeatFreq: Int? = null,
+    /** `YYYY-MM-DD`, null or empty to repeat forever. */
+    @SerialName("repeatuntil") val repeatUntil: String? = null,
+    @SerialName("repeatallactive") val repeatAllActive: Int = 0,
     @SerialName("categoryid") val categoryId: Long? = null,
     @SerialName("paymentmodeid") val paymentModeId: Long? = null,
     val deleted: Int = 0,
@@ -110,7 +115,13 @@ data class BillPayload(
     /** 0 for none */
     val paymentModeId: Long,
     val comment: String,
+    /** One of n, d, w, b, s, m, y. */
     val repeat: String,
+    val repeatFreq: Int,
+    /** `YYYY-MM-DD`; empty repeats forever (null would keep the server's value). */
+    val repeatUntil: String,
+    /** 1 to split copies among all members active then. */
+    val repeatAllActive: Int,
 )
 
 /** Body for creating a member. */
