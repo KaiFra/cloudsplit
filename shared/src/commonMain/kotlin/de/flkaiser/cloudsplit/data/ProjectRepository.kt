@@ -7,6 +7,7 @@ import de.flkaiser.cloudsplit.api.BillPayload
 import de.flkaiser.cloudsplit.api.BillsDto
 import de.flkaiser.cloudsplit.api.CospendApi
 import de.flkaiser.cloudsplit.api.CospendException
+import de.flkaiser.cloudsplit.api.MemberPayload
 import de.flkaiser.cloudsplit.api.ProjectInfoDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
@@ -55,6 +56,8 @@ data class ProjectDetails(
     val canEdit: Boolean,
     /** For sharing the project; null for projects joined with an account, which have no share token. */
     val shareLink: ProjectLink?,
+    /** Maintainers and admins can add, change and remove members. */
+    val canManageMembers: Boolean = false,
 )
 
 data class MemberStatistics(
@@ -211,7 +214,17 @@ private object SyncState {
 
 private object AccessLevel {
     const val PARTICIPANT = 2L
+    const val MAINTAINER = 3L
 }
+
+/** A member as entered in the member editor. */
+data class MemberDraft(
+    val name: String,
+    val weight: Double,
+    val activated: Boolean = true,
+    /** "#rrggbb", or null to keep the current one (or let Cospend pick one for a new member). */
+    val color: String? = null,
+)
 
 /** Cospend's built-in category for paying debts back; it doesn't count as spending. */
 const val REIMBURSEMENT_CATEGORY_ID = -11L
@@ -258,6 +271,7 @@ class ProjectRepository(
                     it.id, it.name, it.currency_name, it.server_url, it.account_name, it.last_synced_at,
                     canEdit = it.access_level >= AccessLevel.PARTICIPANT,
                     shareLink = if (it.account_name == null) ProjectLink(it.server_url, it.token, it.password) else null,
+                    canManageMembers = it.access_level >= AccessLevel.MAINTAINER,
                 )
             }
         }
@@ -328,6 +342,48 @@ class ProjectRepository(
             months = stats.months,
         )
     }
+
+    /** Members of the project, deactivated ones included, sorted by name. */
+    fun observeMembers(projectId: Long): Flow<List<MemberOption>> =
+        db.memberQueries.selectByProject(projectId).asFlow().mapToList(ioDispatcher).map { members ->
+            members.map { MemberOption(it.id, it.name, it.color, it.weight, it.activated, it.user_id) }
+        }
+
+    /** Adds a member on the server, then syncs. Needs a connection, unlike bills. */
+    suspend fun addMember(projectId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
+        api.createMember(access, draft.toPayload())
+    }
+
+    /** Changes a member (local id) on the server, then syncs. */
+    suspend fun editMember(projectId: Long, memberId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
+        api.editMember(access, remoteMemberId(memberId), draft.toPayload())
+    }
+
+    /**
+     * Removes a member (local id) on the server, then syncs. Cospend only deactivates members that
+     * still have bills.
+     */
+    suspend fun removeMember(projectId: Long, memberId: Long) = changeMembers(projectId) { access ->
+        api.deleteMember(access, remoteMemberId(memberId))
+    }
+
+    private fun MemberDraft.toPayload() =
+        MemberPayload(name.trim(), weight, active = if (activated) 1 else 0, color = color)
+
+    private fun remoteMemberId(memberId: Long): Long =
+        db.memberQueries.selectById(memberId).executeAsOneOrNull()?.remote_id
+            ?: throw CospendException(CospendException.Kind.NotFound, "Member not on the server")
+
+    /** Runs a member change on the server, then pulls the project so the change shows here. */
+    private suspend fun changeMembers(projectId: Long, change: suspend (ProjectAccess) -> Unit) =
+        withContext(ioDispatcher) {
+            syncMutex.withLock {
+                val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
+                change(project.access())
+                pull(projectId, full = true)
+            }
+            Unit
+        }
 
     /** Fetches the project from the server and stores it locally. Returns the local project id. */
     suspend fun join(access: ProjectAccess): Long = withContext(ioDispatcher) {
@@ -679,6 +735,7 @@ class ProjectRepository(
                 db.memberQueries.updateFromRemote(member.name, member.weight, member.activated, color, member.userId, localId)
             }
         }
+        db.memberQueries.deleteMissing(projectId, info.members.map { it.id })
 
         db.categoryQueries.deleteCategories(projectId)
         for (category in info.categories.values) {

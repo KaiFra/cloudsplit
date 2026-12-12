@@ -24,6 +24,7 @@ import de.flkaiser.cloudsplit.ui.account.AccountProjectsScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.login.NextcloudLoginScreen
+import de.flkaiser.cloudsplit.ui.members.MembersScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
 import de.flkaiser.cloudsplit.ui.project.TrashScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
@@ -53,6 +54,9 @@ data class EditBillRoute(val projectId: Long, val billId: Long? = null)
 
 @Serializable
 data class TrashRoute(val projectId: Long)
+
+@Serializable
+data class MembersRoute(val projectId: Long)
 
 @Serializable
 object NextcloudLoginRoute
@@ -144,6 +148,7 @@ fun CloudsplitApp(
                 onAddBill = { navController.navigate(EditBillRoute(projectId)) },
                 onOpenBill = { navController.navigate(EditBillRoute(projectId, it)) },
                 onOpenTrash = { navController.navigate(TrashRoute(projectId)) },
+                onOpenMembers = { navController.navigate(MembersRoute(projectId)) },
                 deletedBill = deletedBill?.toDeletedBill(),
                 onDeletedBillShown = { entry.savedStateHandle[DELETED_BILL_KEY] = null },
             )
@@ -164,6 +169,12 @@ fun CloudsplitApp(
         composable<TrashRoute> { entry ->
             TrashScreen(
                 projectId = entry.toRoute<TrashRoute>().projectId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<MembersRoute> { entry ->
+            MembersScreen(
+                projectId = entry.toRoute<MembersRoute>().projectId,
                 onBack = { navController.popBackStack() },
             )
         }

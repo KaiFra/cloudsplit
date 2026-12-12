@@ -12,6 +12,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 - Choose the app color in the settings: the system colors (Material You from the wallpaper), the theming color of your Nextcloud, or a color of your own from a palette or a hue slider. With projects on several servers you pick which Nextcloud's color to use
 - Notifications about bills that others changed or deleted, besides new ones. They have their own notification category, so they can be turned off separately in the system settings
+- Manage the members of a project (menu > Members): add members, rename them, change their weight and color, deactivate or remove them. Needs maintainer access to the project and a connection. Members removed on the server now also disappear from the app
 
 ### Changed
 
