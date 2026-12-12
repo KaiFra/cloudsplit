@@ -7,6 +7,7 @@ import de.flkaiser.cloudsplit.data.BillEditorData
 import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.data.MemberOption
 import de.flkaiser.cloudsplit.data.ProjectRepository
+import de.flkaiser.cloudsplit.domain.BillRepeat
 import de.flkaiser.cloudsplit.domain.Currency
 import de.flkaiser.cloudsplit.domain.ForeignAmount
 import de.flkaiser.cloudsplit.domain.evaluateAmount
@@ -38,6 +39,8 @@ data class BillForm(
     val timestamp: Long = 0,
     val categoryId: Long? = null,
     val comment: String = "",
+    val paymentModeId: Long? = null,
+    val repeat: BillRepeat = BillRepeat.NONE,
 )
 
 data class EditBillUiState(
@@ -116,6 +119,9 @@ class EditBillViewModel(
                     timestamp = bill.timestamp,
                     categoryId = bill.categoryId,
                     comment = bill.comment,
+                    // One deleted on the server counts as none.
+                    paymentModeId = bill.paymentModeId?.takeIf { id -> data.paymentModes.any { it.id == id } },
+                    repeat = bill.repeat,
                 )
             } else {
                 BillForm(
@@ -161,6 +167,8 @@ class EditBillViewModel(
             timestamp = form.timestamp,
             categoryId = form.categoryId,
             comment = form.comment.trim(),
+            paymentModeId = form.paymentModeId,
+            repeat = form.repeat,
         )
         _state.update { it.copy(done = true) }
         appScope.launch {

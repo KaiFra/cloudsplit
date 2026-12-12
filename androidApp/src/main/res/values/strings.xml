@@ -99,6 +99,8 @@
     <string name="filter_payer">Paid by</string>
     <string name="filter_category">Category</string>
     <string name="filter_date">Date</string>
+    <string name="filter_payment_mode">Payment mode</string>
+    <string name="filter_repeating">Recurring</string>
     <!-- First chosen option and how many more, e.g. "Anna +2" -->
     <string name="filter_more">%1$s +%2$d</string>
     <string name="bill_paid_by">%1$s · %2$s</string>
@@ -107,6 +109,7 @@
         <item quantity="other">for %d people</item>
     </plurals>
     <string name="bill_not_synced">Not synced yet</string>
+    <string name="bill_repeats">Recurring bill</string>
     <string name="action_add_bill">Add bill</string>
 
     <string name="bill_new_title">New bill</string>
@@ -140,6 +143,42 @@
     <string name="bill_category_none">No category</string>
     <string name="category_reimbursement">Reimbursement</string>
     <string name="bill_reimbursement_hint">Use this when someone pays back a debt, so it doesn\'t count as spending.</string>
+    <string name="bill_payment_mode_label">Payment mode</string>
+    <string name="bill_payment_mode_none">No payment mode</string>
+    <string name="bill_repeat_label">Repeat</string>
+    <string name="repeat_never">Never</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_biweekly">Every 2 weeks</string>
+    <string name="repeat_semi_monthly">On the 1st and 15th</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <plurals name="repeat_every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="repeat_every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="repeat_every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="repeat_every_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <string name="repeat_less_often">Less often</string>
+    <string name="repeat_more_often">More often</string>
+    <string name="bill_repeat_until_label">Until (optional)</string>
+    <string name="bill_repeat_forever">No end</string>
+    <string name="bill_repeat_clear_until">Remove end date</string>
+    <string name="bill_repeat_all_members">Split among everyone active then</string>
+    <string name="bill_repeat_all_members_hint">New members are included in later copies, deactivated ones left out</string>
+    <string name="bill_repeat_next">Next copy: %s. Cospend creates the copies on the server.</string>
+    <string name="bill_repeat_past">The next copy is due already: Cospend creates the missing copies once the bill is synced.</string>
+    <string name="bill_repeat_ended">No more copies: the end date is before the next one.</string>
     <string name="bill_comment_label">Comment (optional)</string>
     <string name="bill_deleted">Bill deleted</string>
     <string name="action_undo">Undo</string>

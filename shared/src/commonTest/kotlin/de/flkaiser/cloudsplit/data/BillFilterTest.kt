@@ -15,16 +15,22 @@ class BillFilterTest {
         categoryName: String? = null,
         timestamp: Long = 1_000,
         comment: String = "",
+        paymentModeId: Long? = null,
+        paymentModeName: String? = null,
+        repeats: Boolean = false,
     ) = BillItem(
         id = id, what = what, amount = 10.0, timestamp = timestamp, categoryIcon = null,
         payerName = payerName, payerColor = null, payerUserId = null, owerCount = 2, pending = false,
         payerId = payerId, categoryId = categoryId, categoryName = categoryName, comment = comment,
+        paymentModeId = paymentModeId, paymentModeName = paymentModeName, repeats = repeats,
     )
 
     private val bills = listOf(
         bill(1, "Groceries Carrefour", payerId = 1, payerName = "Lisa", categoryId = 1, categoryName = "Food", timestamp = 100),
-        bill(2, "Ski passes", payerId = 2, payerName = "Tom", categoryId = 4, categoryName = "Leisure", timestamp = 200),
-        bill(3, "Train", payerId = 2, payerName = "Tom", timestamp = 300, comment = "Paris to Chamonix"),
+        bill(2, "Ski passes", payerId = 2, payerName = "Tom", categoryId = 4, categoryName = "Leisure", timestamp = 200,
+            paymentModeId = 7, paymentModeName = "Card"),
+        bill(3, "Train", payerId = 2, payerName = "Tom", timestamp = 300, comment = "Paris to Chamonix",
+            repeats = true),
         bill(4, "Paid back", payerId = 3, payerName = "Mia", categoryId = REIMBURSEMENT_CATEGORY_ID, timestamp = 400),
     )
 
@@ -49,6 +55,15 @@ class BillFilterTest {
     fun allWordsMustMatch() {
         assertEquals(listOf(3L), ids(BillFilter(query = "tom paris")))
         assertEquals(emptyList(), ids(BillFilter(query = "lisa ski")))
+    }
+
+    @Test
+    fun filtersByPaymentModeAndRepetition() {
+        assertEquals(listOf(2L), ids(BillFilter(paymentModeIds = setOf(7))))
+        assertEquals(listOf(1L, 3, 4), ids(BillFilter(paymentModeIds = setOf(BillFilter.NO_PAYMENT_MODE))))
+        assertEquals(listOf(2L), ids(BillFilter(query = "card")))
+        assertEquals(listOf(3L), ids(BillFilter(repeatingOnly = true)))
+        assertTrue(!BillFilter(repeatingOnly = true).isEmpty)
     }
 
     @Test
