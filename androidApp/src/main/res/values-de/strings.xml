@@ -273,6 +273,19 @@
         <item quantity="other">Alle %d Stunden</item>
     </plurals>
     <string name="sync_interval_off">Nie, nur beim Aktualisieren</string>
+    <string name="settings_color_title">App-Farbe</string>
+    <string name="settings_color_text">Woher die Farben von Cloudsplit kommen.</string>
+    <string name="color_source_system">System</string>
+    <string name="color_source_system_text">Farben deines Hintergrundbilds</string>
+    <string name="color_source_system_text_old">Cloudsplit-Blau; Farben vom Hintergrundbild brauchen Android 12</string>
+    <string name="color_source_nextcloud">Nextcloud</string>
+    <string name="color_source_nextcloud_text">Farbe, die deine Nextcloud-Administration gewählt hat</string>
+    <string name="color_source_nextcloud_no_server">Tritt zuerst einem Projekt bei oder melde dich bei einer Nextcloud an</string>
+    <string name="color_source_nextcloud_loading">Die Farbe von %s ist noch nicht geladen; bis dahin werden die Systemfarben verwendet</string>
+    <string name="color_source_custom">Eigene</string>
+    <string name="color_source_custom_text">Eine Farbe deiner Wahl</string>
+    <string name="color_hue">Farbton</string>
+    <string name="color_swatch">Farbe %s</string>
     <string name="settings_notifications">Benachrichtigungen</string>
     <string name="settings_notifications_text">Lege fest, wie neue, geänderte und gelöschte Ausgaben gemeldet werden</string>
 
