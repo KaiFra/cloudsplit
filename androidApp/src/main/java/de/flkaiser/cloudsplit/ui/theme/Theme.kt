@@ -7,9 +7,14 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.materialkolor.dynamiccolor.DynamicScheme
+import com.materialkolor.hct.Hct
+import com.materialkolor.scheme.SchemeTonalSpot
 
 // Fallback palette (Android < 12) derived from the Nextcloud blue #0082C9 of the original app.
 private val LightColors = lightColorScheme(
@@ -56,13 +61,21 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFF8C9199),
 )
 
+/**
+ * @param colors where the colors come from; a seed color gives a Material 3 tonal palette like the one
+ *   Android derives from the wallpaper.
+ * @param dynamicColor false to use the fixed palette instead of system colors, e.g. in previews.
+ */
 @Composable
 fun CloudsplitTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    colors: AppColors = AppColors(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
+    val seed = colors.seed
     val colorScheme = when {
+        seed != null -> remember(seed, darkTheme) { seededColorScheme(seed, darkTheme) }
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
@@ -71,4 +84,52 @@ fun CloudsplitTheme(
         else -> LightColors
     }
     MaterialTheme(colorScheme = colorScheme, content = content)
+}
+
+/** Material 3 color scheme generated from [seed] (`0xRRGGBB`). */
+fun seededColorScheme(seed: Int, darkTheme: Boolean): ColorScheme {
+    val scheme = SchemeTonalSpot(Hct.fromInt(seed or 0xFF000000.toInt()), darkTheme, 0.0)
+    return if (darkTheme) darkColorScheme().fromScheme(scheme) else lightColorScheme().fromScheme(scheme)
+}
+
+private fun ColorScheme.fromScheme(s: DynamicScheme): ColorScheme {
+    fun c(argb: Int) = Color(argb)
+    return copy(
+        primary = c(s.primary),
+        onPrimary = c(s.onPrimary),
+        primaryContainer = c(s.primaryContainer),
+        onPrimaryContainer = c(s.onPrimaryContainer),
+        inversePrimary = c(s.inversePrimary),
+        secondary = c(s.secondary),
+        onSecondary = c(s.onSecondary),
+        secondaryContainer = c(s.secondaryContainer),
+        onSecondaryContainer = c(s.onSecondaryContainer),
+        tertiary = c(s.tertiary),
+        onTertiary = c(s.onTertiary),
+        tertiaryContainer = c(s.tertiaryContainer),
+        onTertiaryContainer = c(s.onTertiaryContainer),
+        background = c(s.background),
+        onBackground = c(s.onBackground),
+        surface = c(s.surface),
+        onSurface = c(s.onSurface),
+        surfaceVariant = c(s.surfaceVariant),
+        onSurfaceVariant = c(s.onSurfaceVariant),
+        surfaceTint = c(s.surfaceTint),
+        inverseSurface = c(s.inverseSurface),
+        inverseOnSurface = c(s.inverseOnSurface),
+        error = c(s.error),
+        onError = c(s.onError),
+        errorContainer = c(s.errorContainer),
+        onErrorContainer = c(s.onErrorContainer),
+        outline = c(s.outline),
+        outlineVariant = c(s.outlineVariant),
+        scrim = c(s.scrim),
+        surfaceBright = c(s.surfaceBright),
+        surfaceDim = c(s.surfaceDim),
+        surfaceContainer = c(s.surfaceContainer),
+        surfaceContainerHigh = c(s.surfaceContainerHigh),
+        surfaceContainerHighest = c(s.surfaceContainerHighest),
+        surfaceContainerLow = c(s.surfaceContainerLow),
+        surfaceContainerLowest = c(s.surfaceContainerLowest),
+    )
 }

@@ -24,10 +24,13 @@ import de.flkaiser.cloudsplit.ui.account.AccountProjectsScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.login.NextcloudLoginScreen
+import de.flkaiser.cloudsplit.ui.members.MembersScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
 import de.flkaiser.cloudsplit.ui.project.TrashScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
 import de.flkaiser.cloudsplit.ui.settings.SettingsScreen
+import de.flkaiser.cloudsplit.ui.common.appContainer
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -55,6 +58,9 @@ data class EditBillRoute(val projectId: Long, val billId: Long? = null)
 data class TrashRoute(val projectId: Long)
 
 @Serializable
+data class MembersRoute(val projectId: Long)
+
+@Serializable
 object NextcloudLoginRoute
 
 /** Hands a bill deleted in the editor to the project screen, which offers to undo it. */
@@ -74,6 +80,8 @@ fun CloudsplitApp(
     onIncomingLinkHandled: () -> Unit,
     incomingProjectId: StateFlow<Long?>,
     onIncomingProjectHandled: () -> Unit,
+    incomingNewBill: StateFlow<Long?> = MutableStateFlow(null),
+    onIncomingNewBillHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val link by incomingLink.collectAsStateWithLifecycle()
@@ -88,6 +96,18 @@ fun CloudsplitApp(
         openProjectId?.let {
             navController.navigate(ProjectRoute(it)) { popUpTo<ProjectsRoute>() }
             onIncomingProjectHandled()
+        }
+    }
+    val repository = appContainer().repository
+    val newBillProjectId by incomingNewBill.collectAsStateWithLifecycle()
+    LaunchedEffect(newBillProjectId) {
+        newBillProjectId?.let { projectId ->
+            // A shortcut can outlive its project.
+            if (projectId in repository.projectIds()) {
+                navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
+                navController.navigate(EditBillRoute(projectId))
+            }
+            onIncomingNewBillHandled()
         }
     }
     // Asked once per app start when a project is opened, so only people with projects are asked.
@@ -144,6 +164,7 @@ fun CloudsplitApp(
                 onAddBill = { navController.navigate(EditBillRoute(projectId)) },
                 onOpenBill = { navController.navigate(EditBillRoute(projectId, it)) },
                 onOpenTrash = { navController.navigate(TrashRoute(projectId)) },
+                onOpenMembers = { navController.navigate(MembersRoute(projectId)) },
                 deletedBill = deletedBill?.toDeletedBill(),
                 onDeletedBillShown = { entry.savedStateHandle[DELETED_BILL_KEY] = null },
             )
@@ -164,6 +185,12 @@ fun CloudsplitApp(
         composable<TrashRoute> { entry ->
             TrashScreen(
                 projectId = entry.toRoute<TrashRoute>().projectId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<MembersRoute> { entry ->
+            MembersScreen(
+                projectId = entry.toRoute<MembersRoute>().projectId,
                 onBack = { navController.popBackStack() },
             )
         }
