@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Launcher shortcut icons, in the app icon's blue. -->
+    <color name="shortcut_background">#FF0A5FA8</color>
+    <color name="shortcut_foreground">#FFFFFFFF</color>
+</resources>

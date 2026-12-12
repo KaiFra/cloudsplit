@@ -12,6 +12,15 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 - Calculator in the amount field: type "12,50+8" or "3×4,20" and see the result below it. Buttons for + − × ÷ appear under the field, and "=" or the keyboard's Done key replaces the calculation with its result
 - Foreign currencies: if the Cospend project has extra currencies, pick one next to the amount. Cloudsplit converts the amount to the project's currency with the project's exchange rate and notes the original amount in the bill's name ("Dinner (42.00 USD)"), like Cospend's web interface. Such bills open in their currency again for editing
+- Choose the app color in the settings: the system colors (Material You from the wallpaper), the theming color of your Nextcloud, or a color of your own from a palette or a hue slider. With projects on several servers you pick which Nextcloud's color to use
+- Notifications about bills that others changed or deleted, besides new ones. They have their own notification category, so they can be turned off separately in the system settings
+- Manage the members of a project (menu > Members): add members, rename them, change their weight and color, deactivate or remove them. Needs maintainer access to the project and a connection. Members removed on the server now also disappear from the app
+- Home screen widget with who owes whom in each project; tapping a project opens it. It updates after every sync
+- App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
+
+### Changed
+
+- The background sync interval in the settings is a slider instead of a list, to keep the settings short
 
 ## [0.5.0] - 2026-12-11
 

@@ -36,6 +36,7 @@ class ProjectRepositoryTest {
         Fixtures.bill(10, 30.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
         Fixtures.bill(11, 60.0, payer = 2, owers = listOf(1, 2, 3), what = "Hotel"),
     )
+    private var projectResponse = Fixtures.projectInfo()
     private var trashResponse = Fixtures.bills(1700000100, listOf(10, 11))
     private val requestedUrls = mutableListOf<String>()
     /** Bill writes as "METHOD path-after-password body". */
@@ -57,11 +58,16 @@ class ProjectRepositoryTest {
                 if (rejectWrites) {
                     return@MockEngine respond(Fixtures.ocs("""{"message":"Not a valid choice"}"""), HttpStatusCode.BadRequest, json)
                 }
-                val data = if (request.method == HttpMethod.Post) "${nextBillId++}" else "\"\""
+                val data = when {
+                    request.method == HttpMethod.Post && path.endsWith("members") ->
+                        """{"id":4,"name":"Dave","weight":1,"activated":true,"color":null,"userid":null}"""
+                    request.method == HttpMethod.Post -> "${nextBillId++}"
+                    else -> "\"\""
+                }
                 return@MockEngine respond(Fixtures.ocs(data), headers = json)
             }
             val body = when {
-                !request.url.encodedPath.endsWith("/bills") -> Fixtures.projectInfo()
+                !request.url.encodedPath.endsWith("/bills") -> projectResponse
                 request.url.parameters["deleted"] == "1" -> trashResponse
                 else -> billsResponse
             }
@@ -136,7 +142,7 @@ class ProjectRepositoryTest {
     @Test
     fun backgroundSyncReportsNewBills() = runTest {
         val id = repository.join(link)
-        // Pizza changed, Taxi is new: only Taxi is reported.
+        // Pizza changed, Taxi is new.
         billsResponse = Fixtures.bills(
             1700000200, listOf(10, 11, 12),
             Fixtures.bill(10, 40.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
@@ -146,7 +152,47 @@ class ProjectRepositoryTest {
 
         assertEquals("Trip", result.projectName)
         assertEquals(listOf(NewBill("Taxi", 8.0, "Bob")), result.newBills)
+        assertEquals(listOf(NewBill("Pizza", 40.0, "Alice")), result.changedBills)
+        assertTrue(result.deletedBills.isEmpty())
         assertEquals(listOf("Taxi", "Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun backgroundSyncReportsDeletedBills() = runTest {
+        val id = repository.join(link)
+        // Hotel is gone from the server, Pizza was moved to the trash bin.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10),
+            Fixtures.bill(10, 30.0, payer = 1, owers = listOf(1, 2), what = "Pizza", deleted = 1),
+        )
+
+        val result = repository.syncInBackground(id)!!
+
+        assertEquals(setOf(NewBill("Pizza", 30.0, "Alice"), NewBill("Hotel", 60.0, "Bob")), result.deletedBills.toSet())
+        assertTrue(result.newBills.isEmpty())
+        assertTrue(result.changedBills.isEmpty())
+        assertTrue(repository.observeBills(id).first().isEmpty())
+    }
+
+    @Test
+    fun backgroundSyncDoesNotReportOwnChanges() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.saveBill(id, pizza, repository.loadBill(pizza)!!.copy(amount = 35.0))
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        repository.deleteBill(hotel)
+        repository.refresh(id)
+        // The server answers with what this device uploaded.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10),
+            Fixtures.bill(10, 35.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
+        )
+
+        val result = repository.syncInBackground(id)!!
+
+        assertTrue(result.newBills.isEmpty())
+        assertTrue(result.changedBills.isEmpty(), result.changedBills.toString())
+        assertTrue(result.deletedBills.isEmpty(), result.deletedBills.toString())
     }
 
     @Test
@@ -432,5 +478,48 @@ class ProjectRepositoryTest {
         val write = writes.single()
         assertTrue(write.startsWith("""POST bills {"what":"Settlement","amount":30.0,"payer":3,"payedFor":"2","""), write)
         assertTrue(write.contains(""""categoryId":-11"""), write)
+    }
+
+    @Test
+    fun addMemberCreatesItOnTheServerAndSyncs() = runTest {
+        val id = repository.join(link)
+        writes.clear()
+        projectResponse = Fixtures.projectInfo().replace(
+            "\"members\":[",
+            """"members":[{"activated":true,"userid":null,"name":"Dave","id":4,"weight":1,"color":null,"lastchanged":1},""",
+        )
+
+        repository.addMember(id, MemberDraft(" Dave ", 1.5))
+
+        assertEquals(listOf("""POST members {"name":"Dave","weight":1.5,"active":1}"""), writes)
+        assertTrue(repository.observeMembers(id).first().any { it.name == "Dave" })
+    }
+
+    @Test
+    fun editMemberSendsActivatedAsString() = runTest {
+        val id = repository.join(link)
+        writes.clear()
+
+        repository.editMember(id, members(id).getValue("Carol"), MemberDraft("Caro", 2.0, activated = true, color = "#00ff00"))
+
+        assertEquals(listOf("""PUT members/3 {"name":"Caro","weight":2.0,"activated":"true","color":"#00ff00"}"""), writes)
+    }
+
+    @Test
+    fun membersDeletedOnTheServerAreRemovedUnlessBillsUseThem() = runTest {
+        val withDave = Fixtures.projectInfo().replace(
+            "\"members\":[",
+            """"members":[{"activated":true,"userid":null,"name":"Dave","id":4,"weight":1,"color":null,"lastchanged":1},""",
+        )
+        projectResponse = withDave
+        val id = repository.join(link)
+        assertTrue(members(id).containsKey("Dave"))
+
+        // Dave and Carol are gone on the server; Carol still owes for the hotel here.
+        projectResponse = Fixtures.projectInfo().replace(Regex(""",\s*\{[^{}]*"name":"Carol"[^{}]*\{[^{}]*\}[^{}]*\}"""), "")
+        assertTrue("Carol" !in projectResponse)
+        repository.refresh(id)
+
+        assertEquals(setOf("Alice", "Bob", "Carol"), members(id).keys)
     }
 }

@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Search
@@ -68,6 +69,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -90,6 +92,7 @@ import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
+import de.flkaiser.cloudsplit.widget.AppShortcuts
 import kotlinx.coroutines.flow.drop
 
 @Composable
@@ -99,6 +102,7 @@ fun ProjectScreen(
     onAddBill: () -> Unit,
     onOpenBill: (billId: Long) -> Unit,
     onOpenTrash: () -> Unit,
+    onOpenMembers: () -> Unit,
     /** A bill just deleted in the editor, to offer undoing it. */
     deletedBill: DeletedBill?,
     onDeletedBillShown: () -> Unit,
@@ -119,7 +123,19 @@ fun ProjectScreen(
     var sharing by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
-    LaunchedEffect(sync.left) { if (sync.left) onBack() }
+    val context = LocalContext.current
+    LaunchedEffect(sync.left) {
+        if (sync.left) {
+            AppShortcuts.projectLeft(context, projectId)
+            onBack()
+        }
+    }
+    // Offers the project as a launcher shortcut; updated when its name or access changes.
+    val shortcutName = project?.name
+    val shortcutCanEdit = project?.canEdit == true
+    LaunchedEffect(shortcutName, shortcutCanEdit) {
+        if (shortcutName != null && !sync.left) AppShortcuts.projectOpened(context, projectId, shortcutName, shortcutCanEdit)
+    }
 
     val error = sync.error
     val errorText = error?.let { errorMessage(it) }
@@ -160,6 +176,7 @@ fun ProjectScreen(
             onShare = { sharing = true },
             onLeave = { confirmLeave = true },
             onOpenTrash = onOpenTrash,
+            onOpenMembers = onOpenMembers,
             billFilter = billFilter,
             onBillFilterChange = viewModel::setBillFilter,
         )
@@ -221,6 +238,7 @@ internal fun ProjectContent(
     onShare: () -> Unit,
     onLeave: () -> Unit,
     onOpenTrash: () -> Unit = {},
+    onOpenMembers: () -> Unit = {},
     billFilter: BillFilter? = null,
     onBillFilterChange: (BillFilter?) -> Unit = {},
 ) {
@@ -270,6 +288,11 @@ internal fun ProjectContent(
                                     onClick = { menuOpen = false; onShare() },
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_members)) },
+                                leadingIcon = { Icon(Icons.Outlined.Groups, contentDescription = null) },
+                                onClick = { menuOpen = false; onOpenMembers() },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_trash)) },
                                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },

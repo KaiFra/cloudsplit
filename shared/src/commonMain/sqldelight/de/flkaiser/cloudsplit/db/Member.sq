@@ -29,3 +29,13 @@ UPDATE member SET name = ?, weight = ?, activated = ?, color = ?, user_id = ? WH
 
 selectAll:
 SELECT * FROM member;
+
+selectById:
+SELECT * FROM member WHERE id = ?;
+
+-- Members deleted on the server; ones that bills here still refer to stay until those are gone.
+deleteMissing:
+DELETE FROM member
+WHERE project_id = ? AND remote_id IS NOT NULL AND remote_id NOT IN ?
+    AND id NOT IN (SELECT payer_id FROM bill)
+    AND id NOT IN (SELECT member_id FROM bill_ower);

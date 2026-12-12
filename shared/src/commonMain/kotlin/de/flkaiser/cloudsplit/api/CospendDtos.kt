@@ -123,6 +123,28 @@ data class BillPayload(
     val repeat: String,
 )
 
+/** Body for creating a member. */
+@Serializable
+data class MemberPayload(
+    val name: String,
+    val weight: Double,
+    /** 1 for active, 0 for deactivated. */
+    val active: Int = 1,
+    /** "#rrggbb", or null for one Cospend picks. */
+    val color: String? = null,
+) {
+    internal fun toEdit() = MemberEditPayload(name, weight, if (active != 0) "true" else "false", color)
+}
+
+/** Body for editing a member; Cospend wants `activated` as the string "true" or "false". */
+@Serializable
+internal data class MemberEditPayload(
+    val name: String,
+    val weight: Double,
+    val activated: String,
+    val color: String? = null,
+)
+
 /** PHP encodes an empty associative array as `[]` instead of `{}`, so accept both. */
 internal object CategoryMapSerializer : KSerializer<Map<String, CategoryDto>> {
     private val delegate = MapSerializer(String.serializer(), CategoryDto.serializer())

@@ -112,6 +112,7 @@
     <string name="bill_new_title">New bill</string>
     <string name="bill_edit_title">Edit bill</string>
     <string name="action_save">Save</string>
+    <string name="action_remove">Remove</string>
     <string name="action_delete">Delete</string>
     <string name="action_close">Close</string>
     <string name="bill_what_label">What</string>
@@ -200,6 +201,32 @@
     <string name="about_credits">Based on MoneyBuster</string>
     <string name="about_credits_text">by Julien Veyssier and contributors</string>
 
+    <string name="action_members">Members</string>
+    <string name="action_add_member">Add member</string>
+    <string name="members_title">Members</string>
+    <string name="members_info">Tap a member to rename them, change their weight or color, or deactivate them. Changes need a connection to the server.</string>
+    <string name="members_info_read_only">Only maintainers of the project can change its members.</string>
+    <string name="members_empty">No members yet</string>
+    <string name="member_weight">Weight %1$s</string>
+    <string name="member_state_deactivated">Deactivated</string>
+    <string name="add_member_title">Add member</string>
+    <string name="edit_member_title">Edit member</string>
+    <string name="member_name_label">Name</string>
+    <string name="member_name_taken">There already is a member with this name</string>
+    <string name="member_weight_label">Weight</string>
+    <string name="member_weight_help">Shares of bills split equally, e.g. 2 for a couple</string>
+    <string name="member_color_label">Color</string>
+    <string name="member_active_label">Active</string>
+    <string name="member_active_help">Deactivated members are no longer offered for new bills</string>
+    <string name="remove_member_title">Remove %1$s?</string>
+    <string name="remove_member_text">Members who are part of bills, including bills in the trash bin, are only deactivated.</string>
+
+    <string name="widget_balance_name">Balances</string>
+    <string name="widget_balance_title">Cloudsplit</string>
+    <string name="widget_balance_description">Who owes whom in your projects</string>
+    <string name="shortcut_new_bill">New bill in %1$s</string>
+    <string name="shortcut_project_gone">This project was removed from Cloudsplit</string>
+
     <string name="notification_channel_new_bills">New bills</string>
     <string name="notification_channel_new_bills_description">Bills that others added to your projects</string>
     <string name="notification_bill_line">%1$s paid %2$s for %3$s</string>
@@ -208,6 +235,14 @@
         <item quantity="other">%1$d new bills in %2$s</item>
     </plurals>
     <string name="notification_more">+%d more</string>
+    <string name="notification_channel_bill_changes">Changed and deleted bills</string>
+    <string name="notification_channel_bill_changes_description">Bills that others changed or deleted in your projects</string>
+    <string name="notification_bill_changed">Changed: %1$s</string>
+    <string name="notification_bill_deleted">Deleted: %1$s</string>
+    <plurals name="notification_bill_changes_title">
+        <item quantity="one">%1$d bill changed in %2$s</item>
+        <item quantity="other">%1$d bills changed in %2$s</item>
+    </plurals>
 
     <string name="stats_empty">No spending yet</string>
     <plurals name="stats_total">
@@ -239,8 +274,21 @@
         <item quantity="other">Every %d hours</item>
     </plurals>
     <string name="sync_interval_off">Never, only when you refresh</string>
+    <string name="settings_color_title">App color</string>
+    <string name="settings_color_text">Where the colors of Cloudsplit come from.</string>
+    <string name="color_source_system">System</string>
+    <string name="color_source_system_text">Colors of your wallpaper</string>
+    <string name="color_source_system_text_old">Cloudsplit blue; wallpaper colors need Android 12</string>
+    <string name="color_source_nextcloud">Nextcloud</string>
+    <string name="color_source_nextcloud_text">Color your Nextcloud admin chose</string>
+    <string name="color_source_nextcloud_no_server">Join a project or log in to a Nextcloud first</string>
+    <string name="color_source_nextcloud_loading">Color of %s isn’t loaded yet; uses the system colors until then</string>
+    <string name="color_source_custom">Custom</string>
+    <string name="color_source_custom_text">A color you pick</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_swatch">Color %s</string>
     <string name="settings_notifications">Notifications</string>
-    <string name="settings_notifications_text">Choose how new bills are announced</string>
+    <string name="settings_notifications_text">Choose how new, changed and deleted bills are announced</string>
 
     <string name="leave_title">Leave project?</string>
     <string name="leave_text">The project is removed from this device only. It stays on the server, and you can join again with the share link.</string>

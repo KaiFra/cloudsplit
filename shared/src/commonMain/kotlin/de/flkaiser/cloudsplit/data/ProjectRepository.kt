@@ -7,6 +7,7 @@ import de.flkaiser.cloudsplit.api.BillPayload
 import de.flkaiser.cloudsplit.api.BillsDto
 import de.flkaiser.cloudsplit.api.CospendApi
 import de.flkaiser.cloudsplit.api.CospendException
+import de.flkaiser.cloudsplit.api.MemberPayload
 import de.flkaiser.cloudsplit.api.ProjectInfoDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
@@ -56,6 +57,8 @@ data class ProjectDetails(
     val canEdit: Boolean,
     /** For sharing the project; null for projects joined with an account, which have no share token. */
     val shareLink: ProjectLink?,
+    /** Maintainers and admins can add, change and remove members. */
+    val canManageMembers: Boolean = false,
 )
 
 data class MemberStatistics(
@@ -160,10 +163,24 @@ data class TrashedBill(
     val pending: Boolean get() = localId != null
 }
 
-/** A bill someone else added on the server, found by a background sync. */
+/** A bill someone else added, changed or deleted on the server, found by a background sync. */
 data class NewBill(val what: String, val amount: Double, val payerName: String)
 
-data class SyncResult(val projectName: String, val currencyName: String, val newBills: List<NewBill>)
+/** What a sync found on the server. Changed bills show their new values, deleted ones their last. */
+data class SyncResult(
+    val projectName: String,
+    val currencyName: String,
+    val newBills: List<NewBill>,
+    val changedBills: List<NewBill> = emptyList(),
+    val deletedBills: List<NewBill> = emptyList(),
+)
+
+/** Bills that others added, changed or deleted, see [SyncResult]. */
+private class BillChanges(
+    val added: List<NewBill> = emptyList(),
+    val changed: List<NewBill> = emptyList(),
+    val deleted: List<NewBill> = emptyList(),
+)
 
 data class MemberOption(
     val id: Long,
@@ -200,7 +217,17 @@ private object SyncState {
 
 private object AccessLevel {
     const val PARTICIPANT = 2L
+    const val MAINTAINER = 3L
 }
+
+/** A member as entered in the member editor. */
+data class MemberDraft(
+    val name: String,
+    val weight: Double,
+    val activated: Boolean = true,
+    /** "#rrggbb", or null to keep the current one (or let Cospend pick one for a new member). */
+    val color: String? = null,
+)
 
 /** Cospend's built-in category for paying debts back; it doesn't count as spending. */
 const val REIMBURSEMENT_CATEGORY_ID = -11L
@@ -247,6 +274,7 @@ class ProjectRepository(
                     it.id, it.name, it.currency_name, it.server_url, it.account_name, it.last_synced_at,
                     canEdit = it.access_level >= AccessLevel.PARTICIPANT,
                     shareLink = if (it.account_name == null) ProjectLink(it.server_url, it.token, it.password) else null,
+                    canManageMembers = it.access_level >= AccessLevel.MAINTAINER,
                 )
             }
         }
@@ -318,6 +346,48 @@ class ProjectRepository(
         )
     }
 
+    /** Members of the project, deactivated ones included, sorted by name. */
+    fun observeMembers(projectId: Long): Flow<List<MemberOption>> =
+        db.memberQueries.selectByProject(projectId).asFlow().mapToList(ioDispatcher).map { members ->
+            members.map { MemberOption(it.id, it.name, it.color, it.weight, it.activated, it.user_id) }
+        }
+
+    /** Adds a member on the server, then syncs. Needs a connection, unlike bills. */
+    suspend fun addMember(projectId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
+        api.createMember(access, draft.toPayload())
+    }
+
+    /** Changes a member (local id) on the server, then syncs. */
+    suspend fun editMember(projectId: Long, memberId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
+        api.editMember(access, remoteMemberId(memberId), draft.toPayload())
+    }
+
+    /**
+     * Removes a member (local id) on the server, then syncs. Cospend only deactivates members that
+     * still have bills.
+     */
+    suspend fun removeMember(projectId: Long, memberId: Long) = changeMembers(projectId) { access ->
+        api.deleteMember(access, remoteMemberId(memberId))
+    }
+
+    private fun MemberDraft.toPayload() =
+        MemberPayload(name.trim(), weight, active = if (activated) 1 else 0, color = color)
+
+    private fun remoteMemberId(memberId: Long): Long =
+        db.memberQueries.selectById(memberId).executeAsOneOrNull()?.remote_id
+            ?: throw CospendException(CospendException.Kind.NotFound, "Member not on the server")
+
+    /** Runs a member change on the server, then pulls the project so the change shows here. */
+    private suspend fun changeMembers(projectId: Long, change: suspend (ProjectAccess) -> Unit) =
+        withContext(ioDispatcher) {
+            syncMutex.withLock {
+                val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
+                change(project.access())
+                pull(projectId, full = true)
+            }
+            Unit
+        }
+
     /** Fetches the project from the server and stores it locally. Returns the local project id. */
     suspend fun join(access: ProjectAccess): Long = withContext(ioDispatcher) {
         val remote = access.remote()
@@ -376,16 +446,18 @@ class ProjectRepository(
         val fullInfo = if (full) api.getProject(access) else null
         val bills = api.getBills(access, project.bills_last_changed)
         val info = fullInfo ?: if (billsChanged(projectId, bills)) api.getProject(access) else null
-        val newBills = db.transactionWithResult {
+        val changes = db.transactionWithResult {
             info?.let { applyProjectInfo(projectId, it) }
-            val added = applyBills(projectId, bills)
+            val changes = applyBills(projectId, bills)
             db.projectQueries.updateSynced(bills.timestamp, clock(), projectId)
-            added
+            changes
         }
         val result = SyncResult(
             projectName = info?.name ?: project.name,
             currencyName = info?.currencyName ?: project.currency_name,
-            newBills = newBills,
+            newBills = changes.added,
+            changedBills = changes.changed,
+            deletedBills = changes.deleted,
         )
         return access to result
     }
@@ -414,6 +486,10 @@ class ProjectRepository(
     fun observeAccounts(): Flow<List<NextcloudAccount>> =
         db.projectQueries.accounts { name, serverUrl -> NextcloudAccount(name!!, serverUrl) }
             .asFlow().mapToList(ioDispatcher)
+
+    /** Nextcloud servers of the projects on this device. */
+    fun observeServerUrls(): Flow<List<String>> =
+        db.projectQueries.serverUrls().asFlow().mapToList(ioDispatcher)
 
     /** How a stored project is reached on the server. */
     private fun de.flkaiser.cloudsplit.db.Project.access(): ProjectAccess = when (val account = account_name) {
@@ -664,6 +740,7 @@ class ProjectRepository(
                 db.memberQueries.updateFromRemote(member.name, member.weight, member.activated, color, member.userId, localId)
             }
         }
+        db.memberQueries.deleteMissing(projectId, info.members.map { it.id })
 
         db.categoryQueries.deleteCategories(projectId)
         for (category in info.categories.values) {
@@ -686,31 +763,51 @@ class ProjectRepository(
         }
     }
 
-    /** Returns the bills that were new on this device. */
-    private fun applyBills(projectId: Long, response: BillsDto): List<NewBill> {
+    /**
+     * Returns the bills that were added, changed or deleted on the server. Bills that look the same as
+     * here, like the echo of an upload from this device, don't count as changed.
+     */
+    private fun applyBills(projectId: Long, response: BillsDto): BillChanges {
         val members = db.memberQueries.selectByProject(projectId).executeAsList()
         val memberIds = members.filter { it.remote_id != null }.associate { it.remote_id!! to it.id }
         val memberNames = members.associate { it.id to it.name }
-        val newBills = mutableListOf<NewBill>()
+        val added = mutableListOf<NewBill>()
+        val changed = mutableListOf<NewBill>()
+        val deleted = mutableListOf<NewBill>()
         val localBills = db.billQueries.selectRemote(projectId).executeAsList().associateBy { it.remote_id!! }
+
+        fun notice(billId: Long): NewBill? = db.billQueries.selectById(billId).executeAsOneOrNull()?.let {
+            NewBill(it.what, it.amount, memberNames[it.payer_id].orEmpty())
+        }
 
         for (bill in response.bills) {
             val local = localBills[bill.id]
             // Local changes win until they are pushed.
             if (local != null && local.sync_state != SyncState.SYNCED) continue
             if (bill.deleted != 0) {
-                local?.let { db.billQueries.deleteById(it.id) }
+                local?.let {
+                    notice(it.id)?.let(deleted::add)
+                    db.billQueries.deleteById(it.id)
+                }
                 continue
             }
             val payerId = memberIds[bill.payerId] ?: continue
+            val owerIds = bill.owerIds.mapNotNullTo(HashSet()) { memberIds[it] }
+            val notice = NewBill(bill.what, bill.amount, memberNames[payerId].orEmpty())
             val billId = if (local == null) {
                 db.billQueries.insert(
                     projectId, bill.id, payerId, bill.amount, bill.what, bill.comment.orEmpty(),
                     bill.timestamp, bill.categoryId, bill.paymentModeId, bill.repeat ?: "n",
                 )
-                newBills += NewBill(bill.what, bill.amount, memberNames[payerId].orEmpty())
+                added += notice
                 db.billQueries.lastInsertRowId().executeAsOne()
             } else {
+                val before = db.billQueries.selectById(local.id).executeAsOne()
+                val owersBefore = db.billQueries.owerIds(local.id).executeAsList().toSet()
+                val same = before.payer_id == payerId && before.amount == bill.amount && before.what == bill.what &&
+                    before.comment == bill.comment.orEmpty() && before.timestamp == bill.timestamp &&
+                    before.category_id == bill.categoryId && owersBefore == owerIds
+                if (!same) changed += notice
                 db.billQueries.updateFromRemote(
                     payerId, bill.amount, bill.what, bill.comment.orEmpty(), bill.timestamp,
                     bill.categoryId, bill.paymentModeId, bill.repeat ?: "n", local.id,
@@ -718,9 +815,7 @@ class ProjectRepository(
                 db.billQueries.deleteOwers(local.id)
                 local.id
             }
-            for (owerRemoteId in bill.owerIds) {
-                memberIds[owerRemoteId]?.let { db.billQueries.insertOwer(billId, it) }
-            }
+            for (owerId in owerIds) db.billQueries.insertOwer(billId, owerId)
         }
 
         // Bills that no longer exist on the server were deleted there. If they were changed here
@@ -730,9 +825,14 @@ class ProjectRepository(
             if (remoteId in existing) continue
             when (local.sync_state) {
                 SyncState.EDITED -> db.billQueries.markAdded(local.id)
-                else -> db.billQueries.deleteById(local.id)
+                // Deleted here too and not uploaded yet: nothing to tell.
+                SyncState.DELETED -> db.billQueries.deleteById(local.id)
+                else -> {
+                    notice(local.id)?.let(deleted::add)
+                    db.billQueries.deleteById(local.id)
+                }
             }
         }
-        return newBills
+        return BillChanges(added, changed, deleted)
     }
 }
