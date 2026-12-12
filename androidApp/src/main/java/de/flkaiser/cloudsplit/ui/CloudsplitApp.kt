@@ -29,6 +29,8 @@ import de.flkaiser.cloudsplit.ui.project.ProjectScreen
 import de.flkaiser.cloudsplit.ui.project.TrashScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
 import de.flkaiser.cloudsplit.ui.settings.SettingsScreen
+import de.flkaiser.cloudsplit.ui.common.appContainer
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -78,6 +80,8 @@ fun CloudsplitApp(
     onIncomingLinkHandled: () -> Unit,
     incomingProjectId: StateFlow<Long?>,
     onIncomingProjectHandled: () -> Unit,
+    incomingNewBill: StateFlow<Long?> = MutableStateFlow(null),
+    onIncomingNewBillHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val link by incomingLink.collectAsStateWithLifecycle()
@@ -92,6 +96,18 @@ fun CloudsplitApp(
         openProjectId?.let {
             navController.navigate(ProjectRoute(it)) { popUpTo<ProjectsRoute>() }
             onIncomingProjectHandled()
+        }
+    }
+    val repository = appContainer().repository
+    val newBillProjectId by incomingNewBill.collectAsStateWithLifecycle()
+    LaunchedEffect(newBillProjectId) {
+        newBillProjectId?.let { projectId ->
+            // A shortcut can outlive its project.
+            if (projectId in repository.projectIds()) {
+                navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
+                navController.navigate(EditBillRoute(projectId))
+            }
+            onIncomingNewBillHandled()
         }
     }
     // Asked once per app start when a project is opened, so only people with projects are asked.

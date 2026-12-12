@@ -16,19 +16,31 @@ import de.flkaiser.cloudsplit.nextcloud.SsoAccountTransport
 import de.flkaiser.cloudsplit.sync.BillNotifications
 import de.flkaiser.cloudsplit.sync.SyncSettings
 import de.flkaiser.cloudsplit.ui.theme.ThemeSettings
+import de.flkaiser.cloudsplit.widget.BalanceWidget
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 class CloudsplitApplication : Application() {
     val container by lazy { AppContainer(this) }
 
+    @OptIn(FlowPreview::class)
     override fun onCreate() {
         super.onCreate()
         BillNotifications.createChannels(this)
         container.syncSettings.applySchedule()
+        container.appScope.launch {
+            // Any change to projects, bills or members, from a sync or on this device, redraws the widgets.
+            container.repository.observeProjects().drop(1).debounce(1_000).collect {
+                BalanceWidget.refresh(this@CloudsplitApplication)
+            }
+        }
     }
 }
 

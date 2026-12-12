@@ -18,6 +18,9 @@ class MainActivity : ComponentActivity() {
     /** Project to open, e.g. from a notification; cleared once shown. */
     private val incomingProjectId = MutableStateFlow<Long?>(null)
 
+    /** Project to add a bill to, from a launcher shortcut; cleared once the editor opened. */
+    private val incomingNewBill = MutableStateFlow<Long?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -32,6 +35,8 @@ class MainActivity : ComponentActivity() {
                     onIncomingLinkHandled = { incomingLink.value = null },
                     incomingProjectId = incomingProjectId,
                     onIncomingProjectHandled = { incomingProjectId.value = null },
+                    incomingNewBill = incomingNewBill,
+                    onIncomingNewBillHandled = { incomingNewBill.value = null },
                 )
             }
         }
@@ -44,10 +49,16 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent) {
         if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { incomingLink.value = it }
-        if (intent.hasExtra(EXTRA_PROJECT_ID)) incomingProjectId.value = intent.getLongExtra(EXTRA_PROJECT_ID, 0)
+        if (!intent.hasExtra(EXTRA_PROJECT_ID)) return
+        val projectId = intent.getLongExtra(EXTRA_PROJECT_ID, 0)
+        if (intent.action == ACTION_NEW_BILL) incomingNewBill.value = projectId else incomingProjectId.value = projectId
     }
 
     companion object {
         const val EXTRA_PROJECT_ID = "de.flkaiser.cloudsplit.PROJECT_ID"
+
+        /** Launcher shortcut actions, with [EXTRA_PROJECT_ID]; see AppShortcuts. */
+        const val ACTION_NEW_BILL = "de.flkaiser.cloudsplit.NEW_BILL"
+        const val ACTION_OPEN_PROJECT = "de.flkaiser.cloudsplit.OPEN_PROJECT"
     }
 }
