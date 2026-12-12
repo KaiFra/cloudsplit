@@ -31,6 +31,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Login
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Key
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.WarningAmber
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SnackbarDuration
@@ -62,6 +64,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -107,8 +110,9 @@ fun JoinProjectScreen(
     initialLink: String?,
     onBack: () -> Unit,
     onJoined: (projectId: Long) -> Unit,
-    onAccountChosen: (accountName: String) -> Unit,
-    onLogin: () -> Unit,
+    // create: open "New project" in the account instead of only listing its projects.
+    onAccountChosen: (accountName: String, create: Boolean) -> Unit,
+    onLogin: (create: Boolean) -> Unit,
 ) {
     val container = appContainer()
     val viewModel = viewModel {
@@ -123,9 +127,11 @@ fun JoinProjectScreen(
     val recentAccounts by viewModel.recentAccounts.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
+    // Whether the account picked in the Nextcloud app is for a new project rather than for joining.
+    var createAfterPick by rememberSaveable { mutableStateOf(false) }
     val pickAccount = rememberLauncherForActivityResult(PickNextcloudAccount()) { result ->
         when (result) {
-            is AccountPickResult.Picked -> onAccountChosen(result.accountName)
+            is AccountPickResult.Picked -> onAccountChosen(result.accountName, createAfterPick)
             is AccountPickResult.Failed -> scope.launch { snackbarHostState.showSnackbar(result.message, withDismissAction = true) }
             AccountPickResult.Cancelled -> Unit
         }
@@ -185,14 +191,43 @@ fun JoinProjectScreen(
         }
     }
 
+    var choosingCreateAccount by rememberSaveable { mutableStateOf(false) }
+    if (choosingCreateAccount) {
+        CreateAccountDialog(
+            recentAccounts = recentAccounts,
+            onRecentAccount = {
+                choosingCreateAccount = false
+                onAccountChosen(it.account.name, true)
+            },
+            onLogin = {
+                choosingCreateAccount = false
+                onLogin(true)
+            },
+            onChooseAccount = {
+                choosingCreateAccount = false
+                createAfterPick = true
+                pickAccount.launch(Unit)
+            },
+            onDismiss = { choosingCreateAccount = false },
+        )
+    }
+
     JoinProjectContent(
         state = state,
         recentAccounts = recentAccounts,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
-        onChooseAccount = { pickAccount.launch(Unit) },
-        onLogin = onLogin,
-        onRecentAccount = { onAccountChosen(it.account.name) },
+        onCreateProject = {
+            // With a single account there is nothing to choose.
+            val only = recentAccounts.singleOrNull()
+            if (only != null) onAccountChosen(only.account.name, true) else choosingCreateAccount = true
+        },
+        onChooseAccount = {
+            createAfterPick = false
+            pickAccount.launch(Unit)
+        },
+        onLogin = { onLogin(false) },
+        onRecentAccount = { onAccountChosen(it.account.name, false) },
         onModeChange = viewModel::setMode,
         onLinkTextChange = viewModel::setLinkText,
         onScan = onScan,
@@ -211,6 +246,7 @@ private fun JoinProjectContent(
     recentAccounts: List<RecentAccount>,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
+    onCreateProject: () -> Unit,
     onChooseAccount: () -> Unit,
     onLogin: () -> Unit,
     onRecentAccount: (RecentAccount) -> Unit,
@@ -245,7 +281,23 @@ private fun JoinProjectContent(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         ) {
-            SectionTitle(stringResource(R.string.join_account_title))
+            SectionTitle(stringResource(R.string.add_new_title))
+            SectionText(stringResource(R.string.add_new_text))
+            Surface(
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                AddAccountItem(
+                    Icons.Outlined.CreateNewFolder,
+                    stringResource(R.string.add_new_create),
+                    stringResource(R.string.add_new_create_text),
+                    ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                    onCreateProject,
+                )
+            }
+
+            SectionTitle(stringResource(R.string.join_account_title), Modifier.padding(top = 32.dp))
             SectionText(stringResource(R.string.join_account_text))
             AccountList(recentAccounts, onRecentAccount, onLogin, onChooseAccount)
 
@@ -378,6 +430,32 @@ private fun AccountList(
             )
         }
     }
+}
+
+/** Asks in which Nextcloud account a new project goes: one used before, or a new login. */
+@Composable
+private fun CreateAccountDialog(
+    recentAccounts: List<RecentAccount>,
+    onRecentAccount: (RecentAccount) -> Unit,
+    onLogin: () -> Unit,
+    onChooseAccount: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+        title = { Text(stringResource(R.string.add_new_choose_account)) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.add_new_choose_account_text))
+                AccountList(recentAccounts, onRecentAccount, onLogin, onChooseAccount)
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+    )
 }
 
 @Composable
@@ -589,7 +667,7 @@ private fun JoinProjectPreview() {
                 RecentAccount(NextcloudAccount("kai@cloud.example.com", "https://cloud.example.com"), "kai", loggedIn = true),
             ),
             snackbarHostState = remember { SnackbarHostState() },
-            onBack = {}, onChooseAccount = {}, onLogin = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onScan = {}, onLinkPasswordChange = {},
+            onBack = {}, onCreateProject = {}, onChooseAccount = {}, onLogin = {}, onRecentAccount = {}, onModeChange = {}, onLinkTextChange = {}, onScan = {}, onLinkPasswordChange = {},
             onServerChange = {}, onProjectIdChange = {}, onPasswordChange = {}, onJoin = {},
         )
     }

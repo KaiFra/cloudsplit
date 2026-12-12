@@ -90,6 +90,8 @@ fun AccountProjectsScreen(
     onBack: () -> Unit,
     onOpenProject: (projectId: Long) -> Unit,
     onProjectCreated: (projectId: Long) -> Unit = onOpenProject,
+    /** Opens the "New project" dialog right away, when the user came here to create one. */
+    startCreating: Boolean = false,
 ) {
     val container = appContainer()
     val viewModel = viewModel(key = "account-$accountName") {
@@ -114,7 +116,7 @@ fun AccountProjectsScreen(
             onProjectCreated(it)
         }
     }
-    var creatingProject by rememberSaveable { mutableStateOf(false) }
+    var creatingProject by rememberSaveable { mutableStateOf(startCreating) }
     if (creatingProject && viewModel.account != null) {
         CreateProjectDialog(
             userId = viewModel.account.userId,

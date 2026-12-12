@@ -2,8 +2,8 @@
 <resources>
     <string name="projects_title">Projekte</string>
     <string name="projects_empty_title">Noch keine Projekte</string>
-    <string name="projects_empty_text">Tritt einem Cospend-Projekt mit seinem Freigabelink oder deinem Nextcloud-Konto bei, um seine Ausgaben zu sehen und wer wem etwas schuldet.</string>
-    <string name="action_join_project">Projekt beitreten</string>
+    <string name="projects_empty_text">Lege ein Cospend-Projekt an oder tritt einem mit seinem Freigabelink oder deinem Nextcloud-Konto bei, um seine Ausgaben zu sehen und wer wem etwas schuldet.</string>
+    <string name="action_join_project">Projekt hinzufügen</string>
 
     <string name="action_back">Zurück</string>
     <string name="action_join">Beitreten</string>
@@ -12,7 +12,13 @@
     <string name="action_show_password">Passwort anzeigen</string>
     <string name="action_hide_password">Passwort verbergen</string>
 
-    <string name="join_title">Projekt beitreten</string>
+    <string name="join_title">Projekt hinzufügen</string>
+    <string name="add_new_title">Neues Projekt</string>
+    <string name="add_new_text">Lege ein neues Cospend-Projekt in deinem Nextcloud-Konto an und lade die anderen ein.</string>
+    <string name="add_new_create">Projekt anlegen</string>
+    <string name="add_new_create_text">Namen wählen, dann Mitglieder hinzufügen</string>
+    <string name="add_new_choose_account">In welchem Konto anlegen?</string>
+    <string name="add_new_choose_account_text">Das Projekt wird in diesem Nextcloud-Konto angelegt.</string>
     <string name="join_mode_link">Link einfügen</string>
     <string name="join_mode_manual">Manuell eingeben</string>
     <string name="join_link_hint">Füge den Freigabelink eines Cospend-Projekts ein oder scanne seinen QR-Code. Beides findest du in Cospend in den Freigabe-Einstellungen des Projekts.</string>
@@ -30,7 +36,7 @@
     <string name="join_insecure_warning">Dieser Server nutzt kein HTTPS. Deine Daten und dein Passwort werden unverschlüsselt übertragen.</string>
     <string name="join_joining">Verbinde…</string>
     <string name="join_already_joined">Du bist diesem Projekt schon beigetreten</string>
-    <string name="join_account_title">Nextcloud-Konto</string>
+    <string name="join_account_title">Mit Nextcloud-Konto beitreten</string>
     <string name="join_account_text">Sieh alle Cospend-Projekte deines Nextcloud-Kontos und tritt ihnen bei, ganz ohne Freigabelink.</string>
     <string name="join_account_logged_in">Angemeldet</string>
     <string name="join_account_app">Nextcloud-App</string>
@@ -38,7 +44,7 @@
     <string name="join_log_in_text">Gib deine Serveradresse ein und melde dich im Browser an</string>
     <string name="join_use_app">Nextcloud-App verwenden</string>
     <string name="join_use_app_text">Wähle ein Konto, mit dem die Nextcloud-App auf diesem Handy angemeldet ist</string>
-    <string name="join_or_link">Freigabelink</string>
+    <string name="join_or_link">Mit Freigabelink beitreten</string>
     <string name="join_scan_qr">QR-Code scannen</string>
     <string name="scan_hint">Richte die Kamera auf den QR-Code eines Cospend-Projekts</string>
     <string name="scan_wrong_code">Dieser QR-Code gehört zu keinem Cospend-Projekt</string>
