@@ -519,6 +519,10 @@ class ProjectRepository(
         db.projectQueries.accounts { name, serverUrl -> NextcloudAccount(name!!, serverUrl) }
             .asFlow().mapToList(ioDispatcher)
 
+    /** Nextcloud servers of the projects on this device. */
+    fun observeServerUrls(): Flow<List<String>> =
+        db.projectQueries.serverUrls().asFlow().mapToList(ioDispatcher)
+
     /** How a stored project is reached on the server. */
     private fun de.flkaiser.cloudsplit.db.Project.access(): ProjectAccess = when (val account = account_name) {
         null -> ProjectLink(server_url, token, password)
