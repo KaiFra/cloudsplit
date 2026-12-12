@@ -258,6 +258,19 @@
         <item quantity="other">Every %d hours</item>
     </plurals>
     <string name="sync_interval_off">Never, only when you refresh</string>
+    <string name="settings_color_title">App color</string>
+    <string name="settings_color_text">Where the colors of Cloudsplit come from.</string>
+    <string name="color_source_system">System</string>
+    <string name="color_source_system_text">Colors of your wallpaper</string>
+    <string name="color_source_system_text_old">Cloudsplit blue; wallpaper colors need Android 12</string>
+    <string name="color_source_nextcloud">Nextcloud</string>
+    <string name="color_source_nextcloud_text">Color your Nextcloud admin chose</string>
+    <string name="color_source_nextcloud_no_server">Join a project or log in to a Nextcloud first</string>
+    <string name="color_source_nextcloud_loading">Color of %s isn’t loaded yet; uses the system colors until then</string>
+    <string name="color_source_custom">Custom</string>
+    <string name="color_source_custom_text">A color you pick</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_swatch">Color %s</string>
     <string name="settings_notifications">Notifications</string>
     <string name="settings_notifications_text">Choose how new, changed and deleted bills are announced</string>
 

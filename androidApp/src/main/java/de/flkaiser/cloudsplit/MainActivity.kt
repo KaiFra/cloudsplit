@@ -5,6 +5,8 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.flkaiser.cloudsplit.ui.CloudsplitApp
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,8 +23,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // On recreation the link was already handled.
         if (savedInstanceState == null) handleIntent(intent)
+        val themeSettings = (application as CloudsplitApplication).container.themeSettings
         setContent {
-            CloudsplitTheme {
+            val colors by themeSettings.colors.collectAsStateWithLifecycle()
+            CloudsplitTheme(colors = colors) {
                 CloudsplitApp(
                     incomingLink = incomingLink,
                     onIncomingLinkHandled = { incomingLink.value = null },

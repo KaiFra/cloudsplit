@@ -4,6 +4,7 @@ import android.app.Application
 import de.flkaiser.cloudsplit.api.AppPasswordTransport
 import de.flkaiser.cloudsplit.api.CospendApi
 import de.flkaiser.cloudsplit.api.NextcloudLogin
+import de.flkaiser.cloudsplit.api.NextcloudTheming
 import de.flkaiser.cloudsplit.api.createCospendHttpClient
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.db.createAndroidDatabase
@@ -14,10 +15,12 @@ import de.flkaiser.cloudsplit.nextcloud.NextcloudAccounts
 import de.flkaiser.cloudsplit.nextcloud.SsoAccountTransport
 import de.flkaiser.cloudsplit.sync.BillNotifications
 import de.flkaiser.cloudsplit.sync.SyncSettings
+import de.flkaiser.cloudsplit.ui.theme.ThemeSettings
 import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 
 class CloudsplitApplication : Application() {
     val container by lazy { AppContainer(this) }
@@ -60,4 +63,14 @@ class AppContainer(application: Application) {
 
     /** For work that must outlive a screen, like uploading a bill after its editor closed. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** App colors: system, a Nextcloud server's theming color, or the user's own. */
+    val themeSettings = ThemeSettings(
+        context = application,
+        theming = NextcloudTheming(httpClient),
+        knownServers = combine(repository.observeServerUrls(), appPasswordLogins.logins) { projects, logins ->
+            projects + logins.map { it.serverUrl }
+        },
+        scope = appScope,
+    )
 }
