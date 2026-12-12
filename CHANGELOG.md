@@ -22,7 +22,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Recurring bills: repeat a bill daily, weekly, every 2 weeks, on the 1st and 15th, monthly or yearly, every N days, weeks, months or years, optionally until a date and for everyone active at the time. Cospend creates the copies on the server; overdue ones right after syncing. Recurring bills carry an icon in the list and have their own filter
 - Create Cospend projects in the app: "New project" in the project list of a Nextcloud account, optionally with yourself as the first member. The members screen opens next to add the others
 - Export a project as CSV (menu > Export as CSV), in the format of Cospend's own export: it can be imported into Cospend again or opened in a spreadsheet. Works offline and includes changes not synced yet
-- German translation, including the app color settings, payment modes, recurring bills, the calculator, currencies and own amounts. On Android 13 and later the app language can be chosen in the system settings
+- German translation, including the app color settings, payment modes and recurring bills. On Android 13 and later the app language can be chosen in the system settings
 - F-Droid store texts in English and German
 
 ### Fixed

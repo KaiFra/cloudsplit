@@ -320,26 +320,10 @@
     <string name="log_out_title">Abmelden?</string>
     <string name="log_out_text">Cloudsplit vergisst die Anmeldung von %1$s und widerruft sein App-Passwort. Damit beigetretene Projekte bleiben auf diesem Gerät, werden aber erst nach einer erneuten Anmeldung wieder synchronisiert.</string>
 
-    <!-- Payment mode and recurring bills, calculator and currencies, own amounts per person -->
+    <!-- Payment mode and recurring bills -->
     <string name="filter_payment_mode">Zahlungsart</string>
     <string name="filter_repeating">Wiederkehrend</string>
     <string name="bill_repeats">Wiederkehrende Ausgabe</string>
-    <string name="bill_amount_result">= %1$s</string>
-    <string name="bill_currency_label">Währung</string>
-    <string name="bill_currency_rate">1 %1$s = %2$s</string>
-    <string name="calc_plus">Plus</string>
-    <string name="calc_minus">Minus</string>
-    <string name="calc_times">Mal</string>
-    <string name="calc_divide">Geteilt durch</string>
-    <string name="calc_equals">Ausrechnen</string>
-    <string name="bill_split_equal">Gleich aufteilen</string>
-    <string name="bill_split_own">Eigene Beträge</string>
-    <string name="bill_own_hint">Gib ein, was jede Person hatte. Was vom Betrag übrig bleibt, wird gleichmäßig auf die angehakten Personen aufgeteilt.</string>
-    <string name="bill_own_rest">%1$s übrig, gleichmäßig auf die angehakten Personen aufgeteilt</string>
-    <string name="bill_own_rest_owers_required">Hake an, wer sich den Rest teilt</string>
-    <string name="bill_own_share">Zahlt %1$s</string>
-    <string name="bill_own_exceed_total">Die eigenen Beträge sind %1$s mehr als der Betrag</string>
-    <string name="bill_amount_from_own">Leer: die Summe der eigenen Beträge</string>
     <string name="bill_payment_mode_label">Zahlungsart</string>
     <string name="bill_payment_mode_none">Keine Zahlungsart</string>
     <string name="bill_repeat_label">Wiederholen</string>
