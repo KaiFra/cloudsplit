@@ -281,6 +281,11 @@
     <string name="member_color_label">Color</string>
     <string name="member_active_label">Active</string>
     <string name="member_active_help">Deactivated members are no longer offered for new bills</string>
+    <string name="member_name_help_users">Type a name to find Nextcloud users</string>
+    <string name="member_user_label">Nextcloud user</string>
+    <string name="member_user_unlink">Unlink Nextcloud user</string>
+    <string name="member_user_suggestion">Nextcloud user %1$s</string>
+    <string name="member_linked_user">Nextcloud: %1$s</string>
     <string name="remove_member_title">Remove %1$s?</string>
     <string name="remove_member_text">Members who are part of bills, including bills in the trash bin, are only deactivated.</string>
 

@@ -596,6 +596,29 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun membersCanBeLinkedWithNextcloudUsers() = runTest {
+        val id = repository.join(link)
+        writes.clear()
+
+        repository.addMember(id, MemberDraft("Dave", 1.0, userId = "dave"))
+        repository.editMember(id, members(id).getValue("Carol"), MemberDraft("Carol", 1.0, userId = ""))
+
+        assertEquals(
+            listOf(
+                """POST members {"name":"Dave","weight":1.0,"active":1,"userId":"dave"}""",
+                """PUT members/3 {"name":"Carol","weight":1.0,"activated":"true","userId":""}""",
+            ),
+            writes,
+        )
+    }
+
+    @Test
+    fun shareLinksCantSearchUsers() = runTest {
+        val id = repository.join(link)
+        assertEquals(emptyList<NextcloudUser>(), repository.searchUsers(id, "bo"))
+    }
+
+    @Test
     fun membersDeletedOnTheServerAreRemovedUnlessBillsUseThem() = runTest {
         val withDave = Fixtures.projectInfo().replace(
             "\"members\":[",

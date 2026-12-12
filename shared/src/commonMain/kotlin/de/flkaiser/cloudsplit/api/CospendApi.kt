@@ -176,6 +176,24 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         return parse(response, ListSerializer(ProjectInfoDto.serializer()))
     }
 
+    /**
+     * Nextcloud users matching [search] by name, ID or e-mail, as offered when sharing (Nextcloud's
+     * autocomplete, which Cospend's web interface uses for members too). The account's own user isn't
+     * among them.
+     */
+    suspend fun searchUsers(account: NextcloudAccount, search: String, limit: Int = 10): List<NextcloudUserDto> {
+        val query = listOf(
+            "search" to search,
+            // Like Cospend's web interface: no item to sort the results by.
+            "itemType" to " ",
+            "itemId" to " ",
+            "shareTypes[]" to "0",
+            "limit" to limit.toString(),
+        )
+        val response = accountRequest(account, HttpMethod.Get, AUTOCOMPLETE, query, null)
+        return parse(response, ListSerializer(NextcloudUserDto.serializer())).filter { it.source == "users" }
+    }
+
     private fun BillPayload.toJson(): String = json.encodeToString(BillPayload.serializer(), this)
 
     private suspend fun <T> send(
@@ -281,6 +299,7 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
     companion object {
         private const val NO_PASSWORD = "no-pass"
         private val OCS_API = listOf("ocs", "v2.php", "apps", "cospend", "api", "v1")
+        private val AUTOCOMPLETE = listOf("ocs", "v2.php", "core", "autocomplete", "get")
         private val OCS_HEADERS = mapOf("OCS-APIRequest" to "true", HttpHeaders.Accept to "application/json")
 
         internal val json = Json {

@@ -222,6 +222,11 @@
     <string name="member_color_label">Farbe</string>
     <string name="member_active_label">Aktiv</string>
     <string name="member_active_help">Deaktivierte Mitglieder werden für neue Ausgaben nicht mehr angeboten</string>
+    <string name="member_name_help_users">Tippe einen Namen, um Nextcloud-Nutzer zu finden</string>
+    <string name="member_user_label">Nextcloud-Nutzer</string>
+    <string name="member_user_unlink">Verknüpfung mit Nextcloud-Nutzer lösen</string>
+    <string name="member_user_suggestion">Nextcloud-Nutzer %1$s</string>
+    <string name="member_linked_user">Nextcloud: %1$s</string>
     <string name="remove_member_title">%1$s entfernen?</string>
     <string name="remove_member_text">Mitglieder, die an Ausgaben beteiligt sind, auch an solchen im Papierkorb, werden nur deaktiviert.</string>
 
