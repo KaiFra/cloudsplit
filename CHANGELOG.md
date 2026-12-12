@@ -10,14 +10,19 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ### Added
 
+- Calculator in the amount field: type "12,50+8" or "3×4,20" and see the result below it. Buttons for + − × ÷ appear under the field, and "=" or the keyboard's Done key replaces the calculation with its result
+- Foreign currencies: if the Cospend project has extra currencies, pick one next to the amount. Cloudsplit converts the amount to the project's currency with the project's exchange rate and notes the original amount in the bill's name ("Dinner (42.00 USD)"), like Cospend's web interface. Such bills open in their currency again for editing. Own amounts per person are typed in the chosen currency too
+- Own amounts per person in the bill editor, for restaurant bills and the like: switch "For whom" to "Own amounts" and enter what each person had. Anything left of the amount (shared starters, tip) is split equally among the ticked people; leave the amount empty to use the sum. Since Cospend bills have one amount for everyone, this saves one bill per person plus one for the shared rest, like Cospend's web interface
 - Choose the app color in the settings: the system colors (Material You from the wallpaper), the theming color of your Nextcloud, or a color of your own from a palette or a hue slider. With projects on several servers you pick which Nextcloud's color to use
 - Notifications about bills that others changed or deleted, besides new ones. They have their own notification category, so they can be turned off separately in the system settings
 - Manage the members of a project (menu > Members): add members, rename them, change their weight and color, deactivate or remove them. Needs maintainer access to the project and a connection. Members removed on the server now also disappear from the app
 - Home screen widget with who owes whom in each project; tapping a project opens it. It updates after every sync
 - App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
+- Payment mode for bills (card, cash, ...): choose one of the project's payment modes in the bill editor, search for it and filter the bills by it
+- Recurring bills: repeat a bill daily, weekly, every 2 weeks, on the 1st and 15th, monthly or yearly, every N days, weeks, months or years, optionally until a date and for everyone active at the time. Cospend creates the copies on the server; overdue ones right after syncing. Recurring bills carry an icon in the list and have their own filter
 - Create Cospend projects in the app: "New project" in the project list of a Nextcloud account, optionally with yourself as the first member. The members screen opens next to add the others
 - Export a project as CSV (menu > Export as CSV), in the format of Cospend's own export: it can be imported into Cospend again or opened in a spreadsheet. Works offline and includes changes not synced yet
-- German translation, including the app color settings. On Android 13 and later the app language can be chosen in the system settings
+- German translation, including the app color settings, payment modes, recurring bills, the calculator, currencies and own amounts. On Android 13 and later the app language can be chosen in the system settings
 - F-Droid store texts in English and German
 
 ### Fixed
@@ -27,6 +32,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 ### Changed
 
 - Errors from a missing permission, e.g. changing members without maintainer access, no longer only mention a wrong share link or password
+- CSV exports include the repeat settings of recurring bills and the project's currencies
 - After a CSV export, open the folder of the file or share it right away
 - "Synced …" under the project name reads "synced just now" instead of "0 minutes ago", stays up to date while the project is open, and in German no longer capitalizes "vor"
 - The background sync interval in the settings is a slider instead of a list, to keep the settings short

@@ -11,6 +11,12 @@ CREATE TABLE bill (
     category_id INTEGER,
     payment_mode_id INTEGER,
     repeat TEXT NOT NULL DEFAULT 'n',
+    -- Every n days, weeks, months or years
+    repeat_freq INTEGER NOT NULL DEFAULT 1,
+    -- YYYY-MM-DD, inclusive; null repeats forever
+    repeat_until TEXT,
+    -- Copies are for all members active then
+    repeat_all_active INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
     -- 0 synced, 1 added, 2 edited, 3 deleted locally
     sync_state INTEGER NOT NULL DEFAULT 0,
     UNIQUE (project_id, remote_id)
@@ -28,15 +34,17 @@ selectRemote:
 SELECT id, remote_id, sync_state FROM bill WHERE project_id = ? AND remote_id IS NOT NULL;
 
 insert:
-INSERT INTO bill (project_id, remote_id, payer_id, amount, what, comment, timestamp, category_id, payment_mode_id, repeat)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO bill (project_id, remote_id, payer_id, amount, what, comment, timestamp, category_id, payment_mode_id, repeat,
+    repeat_freq, repeat_until, repeat_all_active)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 lastInsertRowId:
 SELECT last_insert_rowid();
 
 updateFromRemote:
 UPDATE bill
-SET payer_id = ?, amount = ?, what = ?, comment = ?, timestamp = ?, category_id = ?, payment_mode_id = ?, repeat = ?
+SET payer_id = ?, amount = ?, what = ?, comment = ?, timestamp = ?, category_id = ?, payment_mode_id = ?, repeat = ?,
+    repeat_freq = ?, repeat_until = ?, repeat_all_active = ?
 WHERE id = ?;
 
 deleteById:
@@ -63,10 +71,15 @@ SELECT
     (SELECT COUNT(*) FROM bill_ower o WHERE o.bill_id = b.id) AS ower_count,
     b.payer_id,
     b.comment,
-    c.name AS category_name
+    c.name AS category_name,
+    b.payment_mode_id,
+    p.name AS payment_mode_name,
+    p.icon AS payment_mode_icon,
+    b.repeat
 FROM bill b
 JOIN member m ON m.id = b.payer_id
 LEFT JOIN category c ON c.project_id = b.project_id AND c.remote_id = b.category_id
+LEFT JOIN payment_mode p ON p.project_id = b.project_id AND p.remote_id = b.payment_mode_id
 WHERE b.project_id = ? AND b.sync_state != 3
 ORDER BY b.timestamp DESC, b.id DESC;
 
@@ -98,13 +111,15 @@ lastPayer:
 SELECT payer_id FROM bill WHERE project_id = ? AND sync_state != 3 ORDER BY timestamp DESC, id DESC LIMIT 1;
 
 insertLocal:
-INSERT INTO bill (project_id, payer_id, amount, what, comment, timestamp, category_id, payment_mode_id, sync_state)
-VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1);
+INSERT INTO bill (project_id, payer_id, amount, what, comment, timestamp, category_id, payment_mode_id, repeat,
+    repeat_freq, repeat_until, repeat_all_active, sync_state)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1);
 
 -- Bills that never reached the server stay "added".
 updateLocal:
 UPDATE bill
-SET payer_id = ?, amount = ?, what = ?, comment = ?, timestamp = ?, category_id = ?,
+SET payer_id = ?, amount = ?, what = ?, comment = ?, timestamp = ?, category_id = ?, payment_mode_id = ?,
+    repeat = ?, repeat_freq = ?, repeat_until = ?, repeat_all_active = ?,
     sync_state = CASE WHEN remote_id IS NULL THEN 1 ELSE 2 END
 WHERE id = ?;
 
@@ -113,7 +128,7 @@ UPDATE bill SET sync_state = 3 WHERE id = ?;
 
 selectPending:
 SELECT b.id, b.remote_id, b.sync_state, b.amount, b.what, b.comment, b.timestamp, b.category_id, b.payment_mode_id,
-    b.repeat, m.remote_id AS payer_remote_id
+    b.repeat, b.repeat_freq, b.repeat_until, b.repeat_all_active, m.remote_id AS payer_remote_id
 FROM bill b
 JOIN member m ON m.id = b.payer_id
 WHERE b.project_id = ? AND b.sync_state != 0
@@ -152,7 +167,8 @@ WHERE b.project_id = ? AND b.sync_state = 3;
 
 -- Bills for the CSV export, oldest first like Cospend's.
 exportBills:
-SELECT id, what, amount, timestamp, payer_id, repeat, category_id, payment_mode_id, comment
+SELECT id, what, amount, timestamp, payer_id, repeat, repeat_freq, repeat_until, repeat_all_active, category_id,
+    payment_mode_id, comment
 FROM bill
 WHERE project_id = ? AND sync_state != 3
 ORDER BY timestamp, id;

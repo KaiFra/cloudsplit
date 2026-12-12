@@ -100,6 +100,8 @@
     <string name="filter_payer">Paid by</string>
     <string name="filter_category">Category</string>
     <string name="filter_date">Date</string>
+    <string name="filter_payment_mode">Payment mode</string>
+    <string name="filter_repeating">Recurring</string>
     <!-- First chosen option and how many more, e.g. "Anna +2" -->
     <string name="filter_more">%1$s +%2$d</string>
     <string name="bill_paid_by">%1$s · %2$s</string>
@@ -108,6 +110,7 @@
         <item quantity="other">for %d people</item>
     </plurals>
     <string name="bill_not_synced">Not synced yet</string>
+    <string name="bill_repeats">Recurring bill</string>
     <string name="action_add_bill">Add bill</string>
 
     <string name="bill_new_title">New bill</string>
@@ -120,17 +123,71 @@
     <string name="bill_what_required">Enter what the bill was for</string>
     <string name="bill_amount_label">Amount</string>
     <string name="bill_amount_invalid">Enter an amount above zero</string>
+    <!-- Result of a calculation or currency conversion below the amount field, e.g. "= 38,64 €" -->
+    <string name="bill_amount_result">= %1$s</string>
+    <string name="bill_currency_label">Currency</string>
+    <!-- Exchange rate, e.g. "1 USD = 0,92 €" -->
+    <string name="bill_currency_rate">1 %1$s = %2$s</string>
+    <string name="calc_plus">Plus</string>
+    <string name="calc_minus">Minus</string>
+    <string name="calc_times">Times</string>
+    <string name="calc_divide">Divided by</string>
+    <string name="calc_equals">Calculate</string>
     <string name="bill_payer_title">Paid by</string>
     <string name="bill_owers_title">For whom</string>
     <string name="bill_owers_all">Everyone</string>
     <string name="bill_owers_none">Nobody</string>
     <string name="bill_owers_required">Choose at least one person</string>
+    <string name="bill_split_equal">Split equally</string>
+    <string name="bill_split_own">Own amounts</string>
+    <string name="bill_own_hint">Enter what each person had. Anything left of the amount is split equally among the ticked people.</string>
+    <string name="bill_own_rest">%1$s left, split equally among the ticked people</string>
+    <string name="bill_own_rest_owers_required">Tick who shares what\'s left</string>
+    <string name="bill_own_share">Pays %1$s</string>
+    <string name="bill_own_exceed_total">The own amounts are %1$s more than the amount</string>
+    <string name="bill_amount_from_own">Empty: the sum of the own amounts</string>
     <string name="bill_date_label">Date</string>
     <string name="bill_pick_date">Pick date</string>
     <string name="bill_category_label">Category</string>
     <string name="bill_category_none">No category</string>
     <string name="category_reimbursement">Reimbursement</string>
     <string name="bill_reimbursement_hint">Use this when someone pays back a debt, so it doesn\'t count as spending.</string>
+    <string name="bill_payment_mode_label">Payment mode</string>
+    <string name="bill_payment_mode_none">No payment mode</string>
+    <string name="bill_repeat_label">Repeat</string>
+    <string name="repeat_never">Never</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_biweekly">Every 2 weeks</string>
+    <string name="repeat_semi_monthly">On the 1st and 15th</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="repeat_yearly">Yearly</string>
+    <plurals name="repeat_every_days">
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every %d days</item>
+    </plurals>
+    <plurals name="repeat_every_weeks">
+        <item quantity="one">Every week</item>
+        <item quantity="other">Every %d weeks</item>
+    </plurals>
+    <plurals name="repeat_every_months">
+        <item quantity="one">Every month</item>
+        <item quantity="other">Every %d months</item>
+    </plurals>
+    <plurals name="repeat_every_years">
+        <item quantity="one">Every year</item>
+        <item quantity="other">Every %d years</item>
+    </plurals>
+    <string name="repeat_less_often">Less often</string>
+    <string name="repeat_more_often">More often</string>
+    <string name="bill_repeat_until_label">Until (optional)</string>
+    <string name="bill_repeat_forever">No end</string>
+    <string name="bill_repeat_clear_until">Remove end date</string>
+    <string name="bill_repeat_all_members">Split among everyone active then</string>
+    <string name="bill_repeat_all_members_hint">New members are included in later copies, deactivated ones left out</string>
+    <string name="bill_repeat_next">Next copy: %s. Cospend creates the copies on the server.</string>
+    <string name="bill_repeat_past">The next copy is due already: Cospend creates the missing copies once the bill is synced.</string>
+    <string name="bill_repeat_ended">No more copies: the end date is before the next one.</string>
     <string name="bill_comment_label">Comment (optional)</string>
     <string name="bill_deleted">Bill deleted</string>
     <string name="action_undo">Undo</string>

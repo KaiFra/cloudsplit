@@ -20,6 +20,10 @@ object CospendCsv {
         val owerNames: List<String>,
         /** Cospend's repeat code, "n" for none. */
         val repeat: String,
+        val repeatFreq: Long = 1,
+        /** YYYY-MM-DD, null for forever */
+        val repeatUntil: String? = null,
+        val repeatAllActive: Boolean = false,
         /** 0 for none */
         val categoryId: Long,
         /** 0 for none */
@@ -36,6 +40,8 @@ object CospendCsv {
         categories: List<Category> = emptyList(),
         paymentModes: List<Category> = emptyList(),
         currencyName: String = "",
+        /** Extra currencies with their exchange rate to the main one. */
+        currencies: List<Pair<String, Double>> = emptyList(),
     ): String = buildString {
         // Excel reads CSV as the system's ANSI code page unless the file starts with a UTF-8 byte order
         // mark, which turns umlauts into "Ã¤". Cospend's import doesn't strip the mark, so it must not stick
@@ -43,6 +49,7 @@ object CospendCsv {
         // which Cospend ignores.
         append(BOM).append(",currencyname,exchange_rate\n")
         if (currencyName.isNotBlank()) append(',').append(quote(currencyName)).append(",1\n")
+        for ((name, rate) in currencies) append(',').append(quote(name)).append(',').append(number(rate)).append('\n')
 
         append("\nname,weight,active,color\n")
         for (member in members) {
@@ -63,7 +70,10 @@ object CospendCsv {
                 .append(number(bill.payer.weight)).append(',')
                 .append(if (bill.payer.activated) 1 else 0).append(',')
                 .append(quote(bill.owerNames.joinToString(","))).append(',')
-                .append(bill.repeat).append(",1,0,,")
+                .append(bill.repeat).append(',')
+                .append(bill.repeatFreq).append(',')
+                .append(if (bill.repeatAllActive) 1 else 0).append(',')
+                .append(bill.repeatUntil.orEmpty()).append(',')
                 .append(bill.categoryId).append(",n,")
                 .append(bill.paymentModeId).append(',')
                 .append(quote(urlEncode(bill.comment))).append(",0\n")

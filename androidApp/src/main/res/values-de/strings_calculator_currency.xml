@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- German texts of the calculator and foreign currencies in the amount field. -->
+<resources>
+    <string name="bill_amount_result">= %1$s</string>
+    <string name="bill_currency_label">Währung</string>
+    <string name="bill_currency_rate">1 %1$s = %2$s</string>
+    <string name="calc_plus">Plus</string>
+    <string name="calc_minus">Minus</string>
+    <string name="calc_times">Mal</string>
+    <string name="calc_divide">Geteilt durch</string>
+    <string name="calc_equals">Ausrechnen</string>
+</resources>

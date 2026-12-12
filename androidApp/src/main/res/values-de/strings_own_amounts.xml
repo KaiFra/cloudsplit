@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Own amounts per person in the bill editor. Separate from strings.xml so it doesn't collide with the German translation PR; can be merged into it later. -->
+<resources>
+    <string name="bill_split_equal">Gleich aufteilen</string>
+    <string name="bill_split_own">Eigene Beträge</string>
+    <string name="bill_own_hint">Gib ein, was jede Person hatte. Was vom Betrag übrig bleibt, wird gleichmäßig auf die angehakten Personen verteilt.</string>
+    <string name="bill_own_rest">%1$s übrig, gleichmäßig auf die angehakten Personen verteilt</string>
+    <string name="bill_own_rest_owers_required">Hake an, wer sich den Rest teilt</string>
+    <string name="bill_own_share">Zahlt %1$s</string>
+    <string name="bill_own_exceed_total">Die eigenen Beträge sind %1$s höher als der Betrag</string>
+    <string name="bill_amount_from_own">Leer: Summe der eigenen Beträge</string>
+</resources>

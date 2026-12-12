@@ -319,4 +319,61 @@
     <string name="action_log_out">Abmelden</string>
     <string name="log_out_title">Abmelden?</string>
     <string name="log_out_text">Cloudsplit vergisst die Anmeldung von %1$s und widerruft sein App-Passwort. Damit beigetretene Projekte bleiben auf diesem Gerät, werden aber erst nach einer erneuten Anmeldung wieder synchronisiert.</string>
+
+    <!-- Payment mode and recurring bills, calculator and currencies, own amounts per person -->
+    <string name="filter_payment_mode">Zahlungsart</string>
+    <string name="filter_repeating">Wiederkehrend</string>
+    <string name="bill_repeats">Wiederkehrende Ausgabe</string>
+    <string name="bill_amount_result">= %1$s</string>
+    <string name="bill_currency_label">Währung</string>
+    <string name="bill_currency_rate">1 %1$s = %2$s</string>
+    <string name="calc_plus">Plus</string>
+    <string name="calc_minus">Minus</string>
+    <string name="calc_times">Mal</string>
+    <string name="calc_divide">Geteilt durch</string>
+    <string name="calc_equals">Ausrechnen</string>
+    <string name="bill_split_equal">Gleich aufteilen</string>
+    <string name="bill_split_own">Eigene Beträge</string>
+    <string name="bill_own_hint">Gib ein, was jede Person hatte. Was vom Betrag übrig bleibt, wird gleichmäßig auf die angehakten Personen aufgeteilt.</string>
+    <string name="bill_own_rest">%1$s übrig, gleichmäßig auf die angehakten Personen aufgeteilt</string>
+    <string name="bill_own_rest_owers_required">Hake an, wer sich den Rest teilt</string>
+    <string name="bill_own_share">Zahlt %1$s</string>
+    <string name="bill_own_exceed_total">Die eigenen Beträge sind %1$s mehr als der Betrag</string>
+    <string name="bill_amount_from_own">Leer: die Summe der eigenen Beträge</string>
+    <string name="bill_payment_mode_label">Zahlungsart</string>
+    <string name="bill_payment_mode_none">Keine Zahlungsart</string>
+    <string name="bill_repeat_label">Wiederholen</string>
+    <string name="repeat_never">Nie</string>
+    <string name="repeat_daily">Täglich</string>
+    <string name="repeat_weekly">Wöchentlich</string>
+    <string name="repeat_biweekly">Alle 2 Wochen</string>
+    <string name="repeat_semi_monthly">Am 1. und 15.</string>
+    <string name="repeat_monthly">Monatlich</string>
+    <string name="repeat_yearly">Jährlich</string>
+    <plurals name="repeat_every_days">
+        <item quantity="one">Jeden Tag</item>
+        <item quantity="other">Alle %d Tage</item>
+    </plurals>
+    <plurals name="repeat_every_weeks">
+        <item quantity="one">Jede Woche</item>
+        <item quantity="other">Alle %d Wochen</item>
+    </plurals>
+    <plurals name="repeat_every_months">
+        <item quantity="one">Jeden Monat</item>
+        <item quantity="other">Alle %d Monate</item>
+    </plurals>
+    <plurals name="repeat_every_years">
+        <item quantity="one">Jedes Jahr</item>
+        <item quantity="other">Alle %d Jahre</item>
+    </plurals>
+    <string name="repeat_less_often">Seltener</string>
+    <string name="repeat_more_often">Öfter</string>
+    <string name="bill_repeat_until_label">Bis (optional)</string>
+    <string name="bill_repeat_forever">Kein Ende</string>
+    <string name="bill_repeat_clear_until">Enddatum entfernen</string>
+    <string name="bill_repeat_all_members">Auf alle dann aktiven Mitglieder aufteilen</string>
+    <string name="bill_repeat_all_members_hint">Neue Mitglieder sind in späteren Kopien dabei, deaktivierte nicht</string>
+    <string name="bill_repeat_next">Nächste Kopie: %s. Cospend legt die Kopien auf dem Server an.</string>
+    <string name="bill_repeat_past">Die nächste Kopie ist schon fällig: Cospend legt die fehlenden Kopien an, sobald die Ausgabe synchronisiert ist.</string>
+    <string name="bill_repeat_ended">Keine weiteren Kopien: Das Enddatum liegt vor der nächsten.</string>
 </resources>
