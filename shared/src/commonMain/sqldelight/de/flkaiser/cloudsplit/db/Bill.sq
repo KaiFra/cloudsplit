@@ -164,3 +164,11 @@ FROM bill b
 JOIN member m ON m.id = b.payer_id
 LEFT JOIN category c ON c.project_id = b.project_id AND c.remote_id = b.category_id
 WHERE b.project_id = ? AND b.sync_state = 3;
+
+-- Bills for the CSV export, oldest first like Cospend's.
+exportBills:
+SELECT id, what, amount, timestamp, payer_id, repeat, repeat_freq, repeat_until, repeat_all_active, category_id,
+    payment_mode_id, comment
+FROM bill
+WHERE project_id = ? AND sync_state != 3
+ORDER BY timestamp, id;

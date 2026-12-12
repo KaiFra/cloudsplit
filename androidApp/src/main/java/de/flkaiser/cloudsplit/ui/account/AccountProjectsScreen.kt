@@ -15,6 +15,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.CreateNewFolder
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -76,7 +85,12 @@ import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 
 /** The Cospend projects of a Nextcloud app account, to join them without share links. */
 @Composable
-fun AccountProjectsScreen(accountName: String, onBack: () -> Unit, onOpenProject: (projectId: Long) -> Unit) {
+fun AccountProjectsScreen(
+    accountName: String,
+    onBack: () -> Unit,
+    onOpenProject: (projectId: Long) -> Unit,
+    onProjectCreated: (projectId: Long) -> Unit = onOpenProject,
+) {
     val container = appContainer()
     val viewModel = viewModel(key = "account-$accountName") {
         AccountProjectsViewModel(
@@ -93,6 +107,23 @@ fun AccountProjectsScreen(accountName: String, onBack: () -> Unit, onOpenProject
 
     LaunchedEffect(state.loggedOut) {
         if (state.loggedOut) onBack()
+    }
+    LaunchedEffect(state.createdProjectId) {
+        state.createdProjectId?.let {
+            viewModel.createdProjectOpened()
+            onProjectCreated(it)
+        }
+    }
+    var creatingProject by rememberSaveable { mutableStateOf(false) }
+    if (creatingProject && viewModel.account != null) {
+        CreateProjectDialog(
+            userId = viewModel.account.userId,
+            onCreate = { name, addMe ->
+                creatingProject = false
+                viewModel.createProject(name, addMe)
+            },
+            onDismiss = { creatingProject = false },
+        )
     }
     if (confirmLogOut && viewModel.account != null) {
         AlertDialog(
@@ -130,6 +161,51 @@ fun AccountProjectsScreen(accountName: String, onBack: () -> Unit, onOpenProject
         onJoinAll = viewModel::joinAll,
         onOpenProject = onOpenProject,
         onLogOut = { confirmLogOut = true },
+        onCreateProject = { creatingProject = true },
+    )
+}
+
+@Composable
+private fun CreateProjectDialog(userId: String, onCreate: (name: String, addMe: Boolean) -> Unit, onDismiss: () -> Unit) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var addMe by rememberSaveable { mutableStateOf(true) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.CreateNewFolder, contentDescription = null) },
+        title = { Text(stringResource(R.string.create_project_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(R.string.create_project_name)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = addMe, role = Role.Checkbox, onValueChange = { addMe = it }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Checkbox(checked = addMe, onCheckedChange = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.create_project_add_me, userId))
+                }
+                Text(
+                    stringResource(R.string.create_project_info),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onCreate(name.trim(), addMe) }, enabled = name.isNotBlank()) {
+                Text(stringResource(R.string.action_create))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
     )
 }
 
@@ -145,8 +221,24 @@ private fun AccountProjectsContent(
     onJoinAll: () -> Unit,
     onOpenProject: (Long) -> Unit,
     onLogOut: () -> Unit,
+    onCreateProject: () -> Unit = {},
 ) {
     Scaffold(
+        floatingActionButton = {
+            if (account != null && state.projects != null) {
+                ExtendedFloatingActionButton(
+                    onClick = { if (!state.creating) onCreateProject() },
+                    icon = {
+                        if (state.creating) {
+                            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                        }
+                    },
+                    text = { Text(stringResource(R.string.action_new_project)) },
+                )
+            }
+        },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.account_projects_title)) },

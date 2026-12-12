@@ -612,4 +612,24 @@ class ProjectRepositoryTest {
 
         assertEquals(setOf("Alice", "Bob", "Carol"), members(id).keys)
     }
+
+    @Test
+    fun projectIdsAreMadeFromTheName() {
+        assertEquals("ski-trip-2027", projectIdFor("  Ski trip 2027! "))
+        assertEquals("cafe-muenchen", projectIdFor("Café München"))
+        assertEquals("project", projectIdFor("🎉"))
+    }
+
+    @Test
+    fun exportsTheProjectAsCospendCsv() = runTest {
+        val id = repository.join(link)
+
+        val lines = repository.exportCsv(id).lines()
+
+        assertEquals("\uFEFF,currencyname,exchange_rate", lines[0])
+        assertTrue(lines.contains("name,weight,active,color"), lines.toString())
+        assertTrue(lines.contains(""""Carol",2,0,"#0080ff""""), lines.toString())
+        assertTrue(lines.any { it.startsWith(""""Pizza",30,2023-11-14,1700000010,"Alice",1,1,"Alice,Bob",n,""") }, lines.toString())
+        assertTrue(lines.contains(""""Food",5,"🍕","#ff0000""""), lines.toString())
+    }
 }

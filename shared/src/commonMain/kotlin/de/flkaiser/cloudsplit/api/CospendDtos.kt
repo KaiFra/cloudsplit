@@ -143,9 +143,14 @@ data class MemberPayload(
     val active: Int = 1,
     /** "#rrggbb", or null for one Cospend picks. */
     val color: String? = null,
+    /** Nextcloud user to link the member with; that user then gets access to the project. */
+    val userId: String? = null,
 ) {
     internal fun toEdit() = MemberEditPayload(name, weight, if (active != 0) "true" else "false", color)
 }
+
+@Serializable
+internal data class CreateProjectPayload(val id: String, val name: String)
 
 /** Body for editing a member; Cospend wants `activated` as the string "true" or "false". */
 @Serializable

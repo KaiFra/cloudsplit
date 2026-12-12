@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="projects_title">Projekte</string>
+    <string name="projects_empty_title">Noch keine Projekte</string>
+    <string name="projects_empty_text">Tritt einem Cospend-Projekt mit seinem Freigabelink oder deinem Nextcloud-Konto bei, um seine Ausgaben zu sehen und wer wem etwas schuldet.</string>
+    <string name="action_join_project">Projekt beitreten</string>
+
+    <string name="action_back">Zurück</string>
+    <string name="action_join">Beitreten</string>
+    <string name="action_paste">Einfügen</string>
+    <string name="action_clear">Leeren</string>
+    <string name="action_show_password">Passwort anzeigen</string>
+    <string name="action_hide_password">Passwort verbergen</string>
+
+    <string name="join_title">Projekt beitreten</string>
+    <string name="join_mode_link">Link einfügen</string>
+    <string name="join_mode_manual">Manuell eingeben</string>
+    <string name="join_link_hint">Füge den Freigabelink eines Cospend-Projekts ein oder scanne seinen QR-Code. Beides findest du in Cospend in den Freigabe-Einstellungen des Projekts.</string>
+    <string name="join_link_label">Freigabelink</string>
+    <string name="join_link_invalid">Das ist kein Cospend-Freigabelink</string>
+    <string name="join_link_needs_account">Dieser Link nennt das Projekt „%1$s“ statt eines Freigabe-Tokens und braucht deshalb dein Nextcloud-Konto: Wähle es oben aus, um das Projekt zu finden. Oder erstelle in Cospend in den Freigabe-Einstellungen des Projekts einen Freigabelink.</string>
+    <string name="join_server_label">Nextcloud-Server</string>
+    <string name="join_server_invalid">Gib eine Serveradresse wie cloud.example.com ein</string>
+    <string name="join_project_label">Freigabe-Token</string>
+    <string name="join_password_label">Passwort</string>
+    <string name="join_password_optional_label">Passwort (falls die Freigabe eins hat)</string>
+    <string name="join_password_none">Keins</string>
+    <string name="join_password_set">Gesetzt</string>
+    <string name="join_summary_title">Projekt zum Beitreten</string>
+    <string name="join_insecure_warning">Dieser Server nutzt kein HTTPS. Deine Daten und dein Passwort werden unverschlüsselt übertragen.</string>
+    <string name="join_joining">Verbinde…</string>
+    <string name="join_already_joined">Du bist diesem Projekt schon beigetreten</string>
+    <string name="join_account_title">Nextcloud-Konto</string>
+    <string name="join_account_text">Sieh alle Cospend-Projekte deines Nextcloud-Kontos und tritt ihnen bei, ganz ohne Freigabelink.</string>
+    <string name="join_account_logged_in">Angemeldet</string>
+    <string name="join_account_app">Nextcloud-App</string>
+    <string name="join_log_in">Bei Nextcloud anmelden</string>
+    <string name="join_log_in_text">Gib deine Serveradresse ein und melde dich im Browser an</string>
+    <string name="join_use_app">Nextcloud-App verwenden</string>
+    <string name="join_use_app_text">Wähle ein Konto, mit dem die Nextcloud-App auf diesem Handy angemeldet ist</string>
+    <string name="join_or_link">Freigabelink</string>
+    <string name="join_scan_qr">QR-Code scannen</string>
+    <string name="scan_hint">Richte die Kamera auf den QR-Code eines Cospend-Projekts</string>
+    <string name="scan_wrong_code">Dieser QR-Code gehört zu keinem Cospend-Projekt</string>
+    <string name="scan_torch_on">Taschenlampe an</string>
+    <string name="scan_torch_off">Taschenlampe aus</string>
+    <string name="scan_camera_denied">Cloudsplit braucht die Kamera, um QR-Codes zu scannen</string>
+    <string name="scan_open_settings">Einstellungen</string>
+
+    <string name="account_projects_title">Cospend-Projekte</string>
+    <string name="account_projects_empty_title">Noch keine Projekte</string>
+    <string name="account_projects_empty_text">Projekte, die du in Cospend erstellst oder die andere mit dir teilen, erscheinen hier.</string>
+    <string name="account_projects_failed">Die Projekte konnten nicht geladen werden</string>
+    <string name="account_project_archived">Archiviert</string>
+    <string name="account_unavailable_title">Konto nicht verfügbar</string>
+    <string name="account_unavailable_login">Die Anmeldung von Cloudsplit bei diesem Konto ist nicht mehr gültig, zum Beispiel weil sie in den Sicherheitseinstellungen von Nextcloud widerrufen wurde. Melde dich erneut an.</string>
+    <string name="account_unavailable_app">Die Nextcloud-App konnte für dieses Konto nicht verwendet werden. Prüfe, ob sie installiert und angemeldet ist, und wähle das Konto dann erneut.</string>
+    <string name="account_projects_no_cospend">Dieses Konto kann Cospend nicht nutzen. Prüfe, ob Cospend auf dem Server installiert und für dich aktiviert ist.</string>
+    <string name="action_choose_account">Konto wählen</string>
+    <string name="action_join_all">Allen beitreten</string>
+    <string name="action_open">Öffnen</string>
+    <string name="action_retry">Erneut versuchen</string>
+
+    <string name="action_more">Weitere Optionen</string>
+    <string name="action_refresh">Aktualisieren</string>
+    <string name="action_leave_project">Projekt verlassen</string>
+    <string name="action_leave">Verlassen</string>
+    <string name="action_cancel">Abbrechen</string>
+
+    <string name="project_settled">Ausgeglichen</string>
+    <string name="project_owes">%1$s schuldet %2$s</string>
+    <plurals name="project_open_payments">
+        <item quantity="one">%d offene Zahlung</item>
+        <item quantity="other">%d offene Zahlungen</item>
+    </plurals>
+    <plurals name="project_members">
+        <item quantity="one">%d Mitglied</item>
+        <item quantity="other">%d Mitglieder</item>
+    </plurals>
+    <plurals name="project_bills">
+        <item quantity="one">%d Ausgabe</item>
+        <item quantity="other">%d Ausgaben</item>
+    </plurals>
+    <string name="project_synced">Synchronisiert %s</string>
+    <string name="project_synced_now">Gerade synchronisiert</string>
+
+    <string name="tab_bills">Ausgaben</string>
+    <string name="tab_balances">Salden</string>
+    <string name="tab_statistics">Statistik</string>
+    <string name="bills_empty">Noch keine Ausgaben</string>
+    <string name="action_search_bills">Ausgaben durchsuchen</string>
+    <string name="action_close_search">Suche schließen</string>
+    <string name="bills_search_hint">Ausgaben durchsuchen</string>
+    <string name="bills_no_match">Keine Ausgaben passen zur Suche</string>
+    <plurals name="bills_found">
+        <item quantity="one">%1$d Ausgabe · %2$s</item>
+        <item quantity="other">%1$d Ausgaben · %2$s</item>
+    </plurals>
+    <string name="filter_payer">Bezahlt von</string>
+    <string name="filter_category">Kategorie</string>
+    <string name="filter_date">Datum</string>
+    <string name="filter_more">%1$s +%2$d</string>
+    <string name="bill_paid_by">%1$s · %2$s</string>
+    <plurals name="bill_owers">
+        <item quantity="one">für %d Person</item>
+        <item quantity="other">für %d Personen</item>
+    </plurals>
+    <string name="bill_not_synced">Noch nicht synchronisiert</string>
+    <string name="action_add_bill">Ausgabe hinzufügen</string>
+
+    <string name="bill_new_title">Neue Ausgabe</string>
+    <string name="bill_edit_title">Ausgabe bearbeiten</string>
+    <string name="action_save">Speichern</string>
+    <string name="action_remove">Entfernen</string>
+    <string name="action_delete">Löschen</string>
+    <string name="action_close">Schließen</string>
+    <string name="bill_what_label">Wofür</string>
+    <string name="bill_what_required">Gib ein, wofür die Ausgabe war</string>
+    <string name="bill_amount_label">Betrag</string>
+    <string name="bill_amount_invalid">Gib einen Betrag über null ein</string>
+    <string name="bill_payer_title">Bezahlt von</string>
+    <string name="bill_owers_title">Für wen</string>
+    <string name="bill_owers_all">Alle</string>
+    <string name="bill_owers_none">Niemand</string>
+    <string name="bill_owers_required">Wähle mindestens eine Person</string>
+    <string name="bill_date_label">Datum</string>
+    <string name="bill_pick_date">Datum wählen</string>
+    <string name="bill_category_label">Kategorie</string>
+    <string name="bill_category_none">Keine Kategorie</string>
+    <string name="category_reimbursement">Rückzahlung</string>
+    <string name="bill_reimbursement_hint">Für Fälle, in denen jemand Schulden zurückzahlt; zählt dann nicht als Ausgabe.</string>
+    <string name="bill_comment_label">Kommentar (optional)</string>
+    <string name="bill_deleted">Ausgabe gelöscht</string>
+    <string name="action_undo">Rückgängig</string>
+
+    <string name="action_trash">Papierkorb</string>
+    <string name="trash_title">Papierkorb</string>
+    <string name="trash_info">Gelöschte Ausgaben zählen nicht zu den Salden. Sie bleiben hier, bis sie endgültig gelöscht werden.</string>
+    <string name="trash_empty">Der Papierkorb ist leer</string>
+    <string name="trash_pending">Auf diesem Gerät gelöscht, noch nicht synchronisiert</string>
+    <string name="trash_unknown_payer">Unbekanntes Mitglied</string>
+    <string name="action_restore">Wiederherstellen</string>
+    <string name="action_delete_forever">Endgültig löschen</string>
+    <string name="action_empty_trash">Papierkorb leeren</string>
+    <string name="bill_restored">Ausgabe wiederhergestellt</string>
+    <string name="delete_forever_title">Ausgabe endgültig löschen?</string>
+    <string name="delete_forever_text">„%s“ wird auf dem Server gelöscht und kann nicht mehr wiederhergestellt werden.</string>
+    <string name="empty_trash_title">Papierkorb leeren?</string>
+    <plurals name="empty_trash_text">
+        <item quantity="one">%d Ausgabe wird auf dem Server gelöscht und kann nicht mehr wiederhergestellt werden.</item>
+        <item quantity="other">%d Ausgaben werden auf dem Server gelöscht und können nicht mehr wiederhergestellt werden.</item>
+    </plurals>
+    <string name="action_ok">OK</string>
+
+    <string name="balances_title">Salden</string>
+    <string name="balances_no_members">Dieses Projekt hat noch keine Mitglieder</string>
+    <string name="balance_gets_back">bekommt Geld zurück</string>
+    <string name="balance_owes">schuldet Geld</string>
+    <string name="balance_even">ausgeglichen</string>
+    <string name="member_deactivated">deaktiviert</string>
+    <string name="action_settle">Ausgleichen</string>
+    <string name="action_share">Teilen</string>
+    <string name="settle_title">Ausgleichen</string>
+    <string name="settle_mode_label">Zahlungen</string>
+    <string name="settle_mode_optimal">Wenigste Zahlungen</string>
+    <string name="settle_mode_via">Über %s</string>
+    <string name="settle_mode_optimal_hint">Die wenigsten Zahlungen, mit denen alle ausgeglichen sind.</string>
+    <string name="settle_mode_via_hint">Alle rechnen nur mit dieser Person ab, z. B. mit jemandem, der die Kasse führt.</string>
+    <string name="settle_share_title">Ausgleich für „%s“</string>
+    <string name="settle_share_line">%1$s zahlt %2$s %3$s</string>
+    <string name="settle_record">Als bezahlt markieren</string>
+    <string name="settle_record_title">Zahlungen als bezahlt markieren?</string>
+    <plurals name="settle_record_text">
+        <item quantity="one">Mach das, sobald die Zahlung erfolgt ist. Sie wird als Rückzahlung eingetragen, damit die Salden wieder ausgeglichen sind.</item>
+        <item quantity="other">Mach das, sobald die %d Zahlungen erfolgt sind. Sie werden als Rückzahlungen eingetragen, damit die Salden wieder ausgeglichen sind.</item>
+    </plurals>
+    <string name="settle_bill_what">Ausgleich</string>
+    <string name="settlement_pays">zahlt</string>
+    <string name="settlement_done">Alle sind ausgeglichen</string>
+
+    <string name="action_about">Über</string>
+    <string name="about_title">Über</string>
+    <string name="about_version">Version %1$s (%2$d)</string>
+    <string name="about_debug_build">Debug-Build</string>
+    <string name="about_description">Teile gemeinsame Ausgaben mit Freunden, synchronisiert mit Nextcloud Cospend.</string>
+    <string name="about_source_code">Quellcode auf GitHub</string>
+    <string name="about_releases">Neuigkeiten</string>
+    <string name="about_releases_text">Versionen und Änderungsprotokoll</string>
+    <string name="about_license">Lizenz</string>
+    <string name="about_credits">Basiert auf MoneyBuster</string>
+    <string name="about_credits_text">von Julien Veyssier und Mitwirkenden</string>
+
+    <string name="action_new_project">Neues Projekt</string>
+    <string name="action_create">Erstellen</string>
+    <string name="create_project_title">Neues Projekt</string>
+    <string name="create_project_name">Name</string>
+    <string name="create_project_add_me">Mich (%1$s) als Mitglied hinzufügen</string>
+    <string name="create_project_info">Das Projekt wird in diesem Nextcloud-Konto erstellt. Danach kannst du die anderen als Mitglieder hinzufügen und es mit ihnen teilen.</string>
+
+    <string name="action_export_csv">Als CSV exportieren</string>
+    <string name="export_done">Projekt exportiert</string>
+    <string name="export_failed">Die Datei konnte nicht gespeichert werden</string>
+    <string name="export_done_text">Die CSV-Datei ist gespeichert. Öffne ihren Ordner oder schicke sie jemandem.</string>
+    <string name="action_open_folder">Ordner öffnen</string>
+    <string name="export_no_app">Keine App kann das öffnen</string>
+
+    <string name="action_members">Mitglieder</string>
+    <string name="action_add_member">Mitglied hinzufügen</string>
+    <string name="members_title">Mitglieder</string>
+    <string name="members_info">Tippe auf ein Mitglied, um es umzubenennen, seine Gewichtung oder Farbe zu ändern oder es zu deaktivieren. Änderungen brauchen eine Verbindung zum Server.</string>
+    <string name="members_info_read_only">Nur Betreuer des Projekts können seine Mitglieder ändern.</string>
+    <string name="member_change_rejected">Cospend hat die Änderung nicht angenommen.</string>
+    <string name="members_empty">Noch keine Mitglieder</string>
+    <string name="member_weight">Gewichtung %1$s</string>
+    <string name="member_state_deactivated">Deaktiviert</string>
+    <string name="add_member_title">Mitglied hinzufügen</string>
+    <string name="edit_member_title">Mitglied bearbeiten</string>
+    <string name="member_name_label">Name</string>
+    <string name="member_name_taken">Es gibt schon ein Mitglied mit diesem Namen</string>
+    <string name="member_weight_label">Gewichtung</string>
+    <string name="member_weight_help">Anteile an gleichmäßig geteilten Ausgaben, z. B. 2 für ein Paar</string>
+    <string name="member_color_label">Farbe</string>
+    <string name="member_active_label">Aktiv</string>
+    <string name="member_active_help">Deaktivierte Mitglieder werden für neue Ausgaben nicht mehr angeboten</string>
+    <string name="remove_member_title">%1$s entfernen?</string>
+    <string name="remove_member_text">Mitglieder, die an Ausgaben beteiligt sind, auch an solchen im Papierkorb, werden nur deaktiviert.</string>
+
+    <string name="widget_balance_name">Salden</string>
+    <string name="widget_balance_description">Wer wem in deinen Projekten etwas schuldet</string>
+    <string name="shortcut_new_bill">Neue Ausgabe in %1$s</string>
+    <string name="shortcut_project_gone">Dieses Projekt wurde aus Cloudsplit entfernt</string>
+
+    <string name="notification_channel_new_bills">Neue Ausgaben</string>
+    <string name="notification_channel_new_bills_description">Ausgaben, die andere zu deinen Projekten hinzugefügt haben</string>
+    <string name="notification_bill_line">%1$s hat %2$s für %3$s bezahlt</string>
+    <plurals name="notification_new_bills_title">
+        <item quantity="one">%1$d neue Ausgabe in %2$s</item>
+        <item quantity="other">%1$d neue Ausgaben in %2$s</item>
+    </plurals>
+    <string name="notification_more">+%d weitere</string>
+    <string name="notification_channel_bill_changes">Geänderte und gelöschte Ausgaben</string>
+    <string name="notification_channel_bill_changes_description">Ausgaben, die andere in deinen Projekten geändert oder gelöscht haben</string>
+    <string name="notification_bill_changed">Geändert: %1$s</string>
+    <string name="notification_bill_deleted">Gelöscht: %1$s</string>
+    <plurals name="notification_bill_changes_title">
+        <item quantity="one">%1$d Ausgabe in %2$s geändert</item>
+        <item quantity="other">%1$d Ausgaben in %2$s geändert</item>
+    </plurals>
+
+    <string name="stats_empty">Noch keine Ausgaben</string>
+    <plurals name="stats_total">
+        <item quantity="one">ausgegeben in %d Ausgabe</item>
+        <item quantity="other">ausgegeben in %d Ausgaben</item>
+    </plurals>
+    <string name="stats_members">Anteil pro Mitglied</string>
+    <string name="stats_member_paid">%s bezahlt</string>
+    <string name="stats_categories">Kategorien</string>
+    <string name="stats_months">Monate</string>
+
+    <string name="action_share_project">Projekt teilen</string>
+    <string name="share_title">„%s“ teilen</string>
+    <string name="share_qr_hint">Mit der Handykamera scannen, um in Cloudsplit beizutreten.</string>
+    <string name="share_qr_hint_password">Mit der Handykamera scannen, um in Cloudsplit beizutreten. Der QR-Code enthält das Passwort.</string>
+    <string name="share_link">Freigabelink</string>
+    <string name="share_link_password">Der Link enthält kein Passwort; teile es separat mit.</string>
+
+    <string name="action_settings">Einstellungen</string>
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_sync_title">Nach neuen Ausgaben suchen</string>
+    <string name="settings_sync_text">Wie oft Cloudsplit im Hintergrund nach neuen Ausgaben sucht.</string>
+    <plurals name="sync_interval_minutes">
+        <item quantity="one">Jede Minute</item>
+        <item quantity="other">Alle %d Minuten</item>
+    </plurals>
+    <plurals name="sync_interval_hours">
+        <item quantity="one">Jede Stunde</item>
+        <item quantity="other">Alle %d Stunden</item>
+    </plurals>
+    <string name="sync_interval_off">Nie, nur beim Aktualisieren</string>
+    <string name="settings_color_title">App-Farbe</string>
+    <string name="settings_color_text">Woher die Farben von Cloudsplit kommen.</string>
+    <string name="color_source_system">System</string>
+    <string name="color_source_system_text">Farben deines Hintergrundbilds</string>
+    <string name="color_source_system_text_old">Cloudsplit-Blau; Farben vom Hintergrundbild brauchen Android 12</string>
+    <string name="color_source_nextcloud">Nextcloud</string>
+    <string name="color_source_nextcloud_text">Farbe, die deine Nextcloud-Administration gewählt hat</string>
+    <string name="color_source_nextcloud_no_server">Tritt zuerst einem Projekt bei oder melde dich bei einer Nextcloud an</string>
+    <string name="color_source_nextcloud_loading">Die Farbe von %s ist noch nicht geladen; bis dahin werden die Systemfarben verwendet</string>
+    <string name="color_source_custom">Eigene</string>
+    <string name="color_source_custom_text">Eine Farbe deiner Wahl</string>
+    <string name="color_hue">Farbton</string>
+    <string name="color_swatch">Farbe %s</string>
+    <string name="settings_notifications">Benachrichtigungen</string>
+    <string name="settings_notifications_text">Lege fest, wie neue, geänderte und gelöschte Ausgaben gemeldet werden</string>
+
+    <string name="leave_title">Projekt verlassen?</string>
+    <string name="leave_text">Das Projekt wird nur von diesem Gerät entfernt. Es bleibt auf dem Server, und du kannst mit dem Freigabelink wieder beitreten.</string>
+
+    <string name="error_unauthorized">Ungültiger Freigabelink, falsches Passwort oder fehlende Berechtigung.</string>
+    <string name="error_not_found">Unter dieser Adresse wurde kein Cospend gefunden. Prüfe die Serveradresse und ob Cospend installiert ist.</string>
+    <string name="error_rate_limited">Zu viele Versuche. Warte eine Minute und versuche es erneut.</string>
+    <string name="error_network">Der Server ist nicht erreichbar. Prüfe deine Internetverbindung und die Serveradresse.</string>
+    <string name="error_invalid_response">Die Antwort des Servers kommt nicht von Cospend. Prüfe die Serveradresse.</string>
+    <string name="error_server">Der Server hat einen Fehler gemeldet.</string>
+    <string name="error_nextcloud_app_missing">Installiere die Nextcloud-App und melde dich dort an, um dein Nextcloud-Konto zu verwenden.</string>
+    <string name="error_account_unavailable">Das Nextcloud-Konto ist nicht verfügbar. Melde dich erneut an, oder prüfe, ob die Nextcloud-App installiert und angemeldet ist, und wähle das Konto erneut.</string>
+    <string name="error_rejected">Cospend hat eine Änderung nicht angenommen. Sie bleibt auf diesem Gerät, bis sie synchronisiert werden kann.</string>
+
+    <string name="login_title">Bei Nextcloud anmelden</string>
+    <string name="login_text">Gib die Adresse deiner Nextcloud ein. Du meldest dich auf ihrer eigenen Seite im Browser an, Zwei-Faktor-Authentifizierung inklusive.</string>
+    <string name="login_privacy">Cloudsplit sieht dein Passwort nie. Nextcloud erstellt dafür ein App-Passwort, das du jederzeit unter Einstellungen → Sicherheit widerrufen kannst.</string>
+    <string name="action_continue_in_browser">Im Browser fortfahren</string>
+    <string name="login_waiting_title">Im Browser anmelden</string>
+    <string name="login_waiting_text">Melde dich an und erlaube Cloudsplit den Zugriff, dann komm hierher zurück. Cloudsplit macht von selbst weiter.</string>
+    <string name="action_open_login_page">Anmeldeseite erneut öffnen</string>
+    <string name="login_no_browser">Kein Browser gefunden, um die Anmeldeseite zu öffnen.</string>
+    <string name="login_no_nextcloud">Unter dieser Adresse wurde keine Nextcloud gefunden. Prüfe die Serveradresse.</string>
+    <string name="login_timed_out">Die Anmeldung hat zu lange gedauert. Starte erneut.</string>
+    <string name="action_log_out">Abmelden</string>
+    <string name="log_out_title">Abmelden?</string>
+    <string name="log_out_text">Cloudsplit vergisst die Anmeldung von %1$s und widerruft sein App-Passwort. Damit beigetretene Projekte bleiben auf diesem Gerät, werden aber erst nach einer erneuten Anmeldung wieder synchronisiert.</string>
+
+    <!-- Payment mode and recurring bills -->
+    <string name="filter_payment_mode">Zahlungsart</string>
+    <string name="filter_repeating">Wiederkehrend</string>
+    <string name="bill_repeats">Wiederkehrende Ausgabe</string>
+    <string name="bill_payment_mode_label">Zahlungsart</string>
+    <string name="bill_payment_mode_none">Keine Zahlungsart</string>
+    <string name="bill_repeat_label">Wiederholen</string>
+    <string name="repeat_never">Nie</string>
+    <string name="repeat_daily">Täglich</string>
+    <string name="repeat_weekly">Wöchentlich</string>
+    <string name="repeat_biweekly">Alle 2 Wochen</string>
+    <string name="repeat_semi_monthly">Am 1. und 15.</string>
+    <string name="repeat_monthly">Monatlich</string>
+    <string name="repeat_yearly">Jährlich</string>
+    <plurals name="repeat_every_days">
+        <item quantity="one">Jeden Tag</item>
+        <item quantity="other">Alle %d Tage</item>
+    </plurals>
+    <plurals name="repeat_every_weeks">
+        <item quantity="one">Jede Woche</item>
+        <item quantity="other">Alle %d Wochen</item>
+    </plurals>
+    <plurals name="repeat_every_months">
+        <item quantity="one">Jeden Monat</item>
+        <item quantity="other">Alle %d Monate</item>
+    </plurals>
+    <plurals name="repeat_every_years">
+        <item quantity="one">Jedes Jahr</item>
+        <item quantity="other">Alle %d Jahre</item>
+    </plurals>
+    <string name="repeat_less_often">Seltener</string>
+    <string name="repeat_more_often">Öfter</string>
+    <string name="bill_repeat_until_label">Bis (optional)</string>
+    <string name="bill_repeat_forever">Kein Ende</string>
+    <string name="bill_repeat_clear_until">Enddatum entfernen</string>
+    <string name="bill_repeat_all_members">Auf alle dann aktiven Mitglieder aufteilen</string>
+    <string name="bill_repeat_all_members_hint">Neue Mitglieder sind in späteren Kopien dabei, deaktivierte nicht</string>
+    <string name="bill_repeat_next">Nächste Kopie: %s. Cospend legt die Kopien auf dem Server an.</string>
+    <string name="bill_repeat_past">Die nächste Kopie ist schon fällig: Cospend legt die fehlenden Kopien an, sobald die Ausgabe synchronisiert ist.</string>
+    <string name="bill_repeat_ended">Keine weiteren Kopien: Das Enddatum liegt vor der nächsten.</string>
+</resources>

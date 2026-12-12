@@ -201,6 +201,11 @@ fun CloudsplitApp(
                 onOpenProject = { projectId ->
                     navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
                 },
+                // A new project has no members yet besides maybe the creator, so they come first.
+                onProjectCreated = { projectId ->
+                    navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
+                    navController.navigate(MembersRoute(projectId))
+                },
             )
         }
     }
