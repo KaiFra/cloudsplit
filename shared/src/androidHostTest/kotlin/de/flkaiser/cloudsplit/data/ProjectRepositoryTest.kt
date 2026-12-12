@@ -418,6 +418,29 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun splitBillReplacesTheEditedOneAndAddsTheOthers() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        val alice = m.getValue("Alice")
+        val bob = m.getValue("Bob")
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+
+        val ids = repository.saveBills(
+            id,
+            pizza,
+            listOf(
+                BillDraft("Dinner", 20.0, alice, setOf(alice, bob), 1700000400, null, ""),
+                BillDraft("Dinner", 12.5, alice, setOf(bob), 1700000400, null, ""),
+            ),
+        )
+
+        assertEquals(pizza, ids.first())
+        assertEquals(setOf(bob), repository.loadBill(ids[1])?.owerIds)
+        assertEquals(20.0, repository.loadBill(pizza)?.amount)
+        assertEquals(listOf("Dinner", "Dinner", "Hotel"), repository.observeBills(id).first().map { it.what }.sorted())
+    }
+
+    @Test
     fun deletionCanBeUndoneBeforeUpload() = runTest {
         val id = repository.join(link)
         val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
