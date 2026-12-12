@@ -2,7 +2,12 @@ package de.flkaiser.cloudsplit.api
 
 /** Responses shaped like Cospend 4.x answers (see openapi.json in julien-nc/cospend-nc). */
 object Fixtures {
-    fun projectInfo(name: String = "Trip", categories: String = CATEGORIES, paymentModes: String = "[]") = """
+    fun projectInfo(
+        name: String = "Trip",
+        categories: String = CATEGORIES,
+        paymentModes: String = "[]",
+        currencies: String = CURRENCIES,
+    ) = """
         {"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":{
           "id":"trip","name":"$name","email":null,"autoexport":"n","lastchanged":1700000000,
           "deletiondisabled":false,"categorysort":"a","paymentmodesort":"a","currencyname":"€",
@@ -14,11 +19,15 @@ object Fixtures {
             {"activated":false,"userid":null,"name":"Carol","id":3,"weight":2,"color":{"r":0,"g":128,"b":255},"lastchanged":1700000000}
           ],
           "balance":{"1":45.0,"2":-45.0,"3":0},
-          "shares":[],"currencies":[],
+          "shares":[],"currencies":$currencies,
           "categories":$categories,
           "paymentmodes":$paymentModes
         }}}
     """.trimIndent()
+
+    // Cospend's UI only takes positive rates, but the database doesn't enforce it.
+    const val CURRENCIES = """[{"id":1,"name":"USD","exchange_rate":0.92,"projectid":"trip"},""" +
+        """{"id":2,"name":"CHF","exchange_rate":1,"projectid":"trip"},{"id":3,"name":"Bad","exchange_rate":0,"projectid":"trip"}]"""
 
     fun ocs(data: String) = """{"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":$data}}"""
 

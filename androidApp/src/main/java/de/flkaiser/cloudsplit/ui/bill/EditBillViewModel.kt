@@ -8,7 +8,15 @@ import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.data.MemberOption
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.domain.BillRepeat
+import de.flkaiser.cloudsplit.domain.Currency
+import de.flkaiser.cloudsplit.domain.ForeignAmount
 import de.flkaiser.cloudsplit.domain.OwnAmounts
+import de.flkaiser.cloudsplit.domain.evaluateAmount
+import de.flkaiser.cloudsplit.domain.foreignAmountOf
+import de.flkaiser.cloudsplit.domain.isAmountExpression
+import de.flkaiser.cloudsplit.domain.roundToCents
+import de.flkaiser.cloudsplit.domain.withForeignAmount
+import de.flkaiser.cloudsplit.domain.withoutForeignAmounts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,8 +30,10 @@ import kotlin.math.round
 
 data class BillForm(
     val what: String = "",
-    /** As typed, with either decimal separator. */
+    /** As typed, with either decimal separator and maybe some math ("12,50+8"). */
     val amount: String = "",
+    /** Foreign currency [amount] is typed in, null for the project's main currency. */
+    val currency: String? = null,
     val payerId: Long? = null,
     val owerIds: Set<Long> = emptySet(),
     /** Unix seconds */
@@ -50,6 +60,15 @@ data class EditBillUiState(
     /** The bill if it was deleted, so the project screen can offer to undo it. */
     val deleted: DeletedBill? = null,
 ) {
+    /** Foreign currencies the amount can be typed in; Cospend needs a main currency to convert to. */
+    val currencies: List<Currency> = data?.currencies.orEmpty().takeIf { data?.currencyName?.isNotBlank() == true }.orEmpty()
+
+    /** Null for the main currency. */
+    val foreignCurrency: Currency? = form.currency?.let { name -> currencies.firstOrNull { it.name == name } }
+
+    /** The currency the amount and own amounts are typed in. */
+    val typedCurrencyName: String = foreignCurrency?.name ?: data?.currencyName.orEmpty()
+
     /**
      * Members to show: active ones plus deactivated ones the bill already involves,
      * so editing an old bill doesn't silently drop them.
@@ -57,7 +76,7 @@ data class EditBillUiState(
     val members: List<MemberOption> = data?.members.orEmpty()
         .filter { it.activated || it.id == form.payerId || it.id in form.owerIds }
 
-    /** Own amounts that were typed, of members shown; zero for unreadable ones. */
+    /** Own amounts that were typed, of members shown, in the typed currency; zero for unreadable ones. */
     val ownValues: Map<Long, Double> = if (!form.ownAmountsOn) emptyMap() else members
         .mapNotNull { member -> form.ownAmounts[member.id]?.takeIf(String::isNotBlank)?.let { member.id to (parseAmount(it) ?: 0.0) } }
         .toMap()
@@ -70,24 +89,43 @@ data class EditBillUiState(
 
     /** With own amounts, an empty amount means their sum (everyone pays only their own). */
     val amountFromOwn: Boolean = form.ownAmountsOn && form.amount.isBlank()
-    val amountValue: Double? = if (amountFromOwn) ownValues.values.sum() else parseAmount(form.amount)
 
-    /** What the selected owers share: everything, or what's left after the own amounts. */
-    val rest: Double = amountValue?.let { if (form.ownAmountsOn) OwnAmounts.rest(it, ownValues) else it } ?: 0.0
+    /** The amount in the currency it's typed in. */
+    val typedAmount: Double? = if (amountFromOwn) {
+        ownValues.values.sum()
+    } else {
+        evaluateAmount(form.amount)?.let { if (isAmountExpression(form.amount)) roundToCents(it) else it }
+    }
+
+    /** In the project's main currency, as it will be saved. */
+    val amountValue: Double? = typedAmount?.let { toMainCurrency(it) }
+
+    /** Shown below the amount field when it isn't simply what gets saved: a calculation or a foreign currency. */
+    val amountResult: Double? = amountValue?.takeIf { foreignCurrency != null || (!amountFromOwn && isAmountExpression(form.amount)) }
+
+    /** What the selected owers share, in the typed currency: everything, or what's left after the own amounts. */
+    val rest: Double = typedAmount?.let { if (form.ownAmountsOn) OwnAmounts.rest(it, ownValues) else it } ?: 0.0
 
     val whatMissing: Boolean = form.what.isBlank()
-    val amountInvalid: Boolean = amountValue == null || amountValue <= 0.0
+    val amountInvalid: Boolean = typedAmount == null || typedAmount <= 0.0 || amountValue == null || amountValue <= 0.0
     val ownExceedTotal: Boolean = form.ownAmountsOn && rest < 0.0
     val owersMissing: Boolean = form.owerIds.isEmpty() && (!form.ownAmountsOn || rest > 0.0)
     val isValid: Boolean = !whatMissing && !amountInvalid && !owersMissing && form.payerId != null &&
         !ownExceedTotal && ownInvalid.isEmpty()
 
-    /** What each member pays: their own amount plus their part of the rest, split by weight like Cospend does. */
+    /**
+     * What each member pays in the main currency: their own amount plus their part of the rest,
+     * split by weight like Cospend does.
+     */
     val shares: Map<Long, Double> = run {
-        val amount = amountValue ?: return@run emptyMap()
+        val amount = typedAmount ?: return@run emptyMap()
         val owerIds = members.filter { it.id in form.owerIds }.map { it.id }.toSet()
         OwnAmounts.shares(amount, owerIds, ownValues, members.associate { it.id to it.weight })
+            .mapValues { (_, share) -> foreignCurrency?.let { share * it.exchangeRate } ?: share }
     }
+
+    /** Converts an amount in the typed currency to the main currency, rounded to cents if it was foreign. */
+    fun toMainCurrency(typed: Double): Double = foreignCurrency?.let { ForeignAmount(typed, it).converted } ?: typed
 }
 
 class EditBillViewModel(
@@ -106,9 +144,13 @@ class EditBillViewModel(
             val data = repository.editorData(projectId)
             val bill = billId?.let { repository.loadBill(it) }
             val form = if (bill != null) {
+                // Opens a bill entered in a foreign currency in that currency again, if the rate is still the same.
+                val currencies = data.currencies.takeIf { data.currencyName.isNotBlank() }.orEmpty()
+                val foreign = foreignAmountOf(bill.what, bill.amount, currencies)
                 BillForm(
-                    what = bill.what,
-                    amount = formatAmount(bill.amount),
+                    what = if (foreign != null) withoutForeignAmounts(bill.what, currencies) else bill.what,
+                    amount = formatAmount(foreign?.amount ?: bill.amount),
+                    currency = foreign?.currency?.name,
                     payerId = bill.payerId,
                     owerIds = bill.owerIds,
                     timestamp = bill.timestamp,
@@ -148,9 +190,17 @@ class EditBillViewModel(
             return
         }
         val form = state.form
+        val foreign = state.foreignCurrency
+        // Like Cospend's web UI, an amount in a foreign currency is noted in what and saved converted.
+        fun whatFor(typed: Double) = if (foreign != null) {
+            withForeignAmount(form.what.trim(), ForeignAmount(typed, foreign), state.currencies)
+        } else {
+            form.what.trim()
+        }
+        val typed = state.typedAmount!!
         val draft = BillDraft(
-            what = form.what.trim(),
-            amount = state.amountValue!!,
+            what = whatFor(typed),
+            amount = state.toMainCurrency(typed),
             payerId = form.payerId!!,
             owerIds = form.owerIds,
             timestamp = form.timestamp,
@@ -161,8 +211,9 @@ class EditBillViewModel(
         )
         // Cospend bills can't hold own amounts, so those become one bill per member.
         val drafts = if (form.ownAmountsOn) {
-            OwnAmounts.split(draft.amount, form.owerIds, state.ownValues)
-                .map { draft.copy(amount = it.amount, owerIds = it.owerIds) }
+            OwnAmounts.split(typed, form.owerIds, state.ownValues).map {
+                draft.copy(what = whatFor(it.amount), amount = state.toMainCurrency(it.amount), owerIds = it.owerIds)
+            }
         } else {
             listOf(draft)
         }
@@ -190,17 +241,13 @@ class EditBillViewModel(
     }
 }
 
-/** Accepts "12,50", "12.50" and "1.234,50"; the last separator is the decimal one. */
-fun parseAmount(text: String): Double? {
-    val cleaned = text.trim().replace(" ", "").replace(" ", "")
-    if (cleaned.isEmpty()) return null
-    val decimalAt = maxOf(cleaned.lastIndexOf(','), cleaned.lastIndexOf('.'))
-    val normalized = if (decimalAt < 0) {
-        cleaned
-    } else {
-        cleaned.substring(0, decimalAt).replace(",", "").replace(".", "") + "." + cleaned.substring(decimalAt + 1)
-    }
-    return normalized.toDoubleOrNull()?.takeIf { it.isFinite() }
+/** Accepts "12,50", "12.50", "1.234,50" and simple math like "12,50+8"; see [evaluateAmount]. */
+fun parseAmount(text: String): Double? = evaluateAmount(text)
+
+/** The result of a calculation like "12,50+8", like a calculator's "="; anything else stays as is. */
+fun calculatedAmount(text: String): String {
+    if (!isAmountExpression(text)) return text
+    return evaluateAmount(text)?.let { formatAmount(roundToCents(it)) } ?: text
 }
 
 /** Two decimals in the user's locale, unless that would round the stored amount. */

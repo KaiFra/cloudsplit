@@ -122,6 +122,16 @@
     <string name="bill_what_required">Enter what the bill was for</string>
     <string name="bill_amount_label">Amount</string>
     <string name="bill_amount_invalid">Enter an amount above zero</string>
+    <!-- Result of a calculation or currency conversion below the amount field, e.g. "= 38,64 €" -->
+    <string name="bill_amount_result">= %1$s</string>
+    <string name="bill_currency_label">Currency</string>
+    <!-- Exchange rate, e.g. "1 USD = 0,92 €" -->
+    <string name="bill_currency_rate">1 %1$s = %2$s</string>
+    <string name="calc_plus">Plus</string>
+    <string name="calc_minus">Minus</string>
+    <string name="calc_times">Times</string>
+    <string name="calc_divide">Divided by</string>
+    <string name="calc_equals">Calculate</string>
     <string name="bill_payer_title">Paid by</string>
     <string name="bill_owers_title">For whom</string>
     <string name="bill_owers_all">Everyone</string>

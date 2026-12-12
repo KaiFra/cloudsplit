@@ -178,32 +178,26 @@ private fun BillFormContent(
             singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
         )
-        OutlinedTextField(
+        AmountField(
             value = form.amount,
             onValueChange = { value -> onChange { it.copy(amount = value) } },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(stringResource(R.string.bill_amount_label)) },
-            // An empty amount with own amounts is their sum, shown as a hint.
-            placeholder = if (state.amountFromOwn && state.amountValue != null && state.amountValue > 0) {
-                { Text(formatAmount(state.amountValue)) }
+            trailingIcon = if (state.currencies.isNotEmpty()) {
+                {
+                    CurrencyPicker(data.currencyName, state.currencies, state.foreignCurrency) { currency ->
+                        onChange { it.copy(currency = currency?.name) }
+                    }
+                }
             } else null,
-            suffix = data.currencyName.takeIf { it.isNotBlank() }?.let { { Text(it) } },
+            // An empty amount with own amounts is their sum, shown as a hint.
+            placeholder = if (state.amountFromOwn && state.typedAmount != null && state.typedAmount > 0) {
+                { Text(formatAmount(state.typedAmount)) }
+            } else null,
+            suffix = data.currencyName.takeIf { it.isNotBlank() && state.currencies.isEmpty() }?.let { { Text(it) } },
             isError = state.showErrors && (state.amountInvalid || state.ownExceedTotal),
-            supportingText = when {
-                state.showErrors && state.amountInvalid -> {
-                    { Text(stringResource(R.string.bill_amount_invalid)) }
-                }
-                state.ownExceedTotal -> {
-                    { Text(stringResource(R.string.bill_own_exceed_total, Format.money(-state.rest, data.currencyName))) }
-                }
-                state.amountFromOwn -> {
-                    { Text(stringResource(R.string.bill_amount_from_own)) }
-                }
-                else -> null
-            },
-            singleLine = true,
+            supportingText = amountSupportingText(state, data.currencyName),
             textStyle = MaterialTheme.typography.titleLarge,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
         )
 
         SectionTitle(stringResource(R.string.bill_payer_title))
@@ -230,7 +224,7 @@ private fun BillFormContent(
             if (form.ownAmountsOn) {
                 Text(
                     if (state.rest > 0.0) {
-                        stringResource(R.string.bill_own_rest, Format.money(state.rest, data.currencyName))
+                        stringResource(R.string.bill_own_rest, Format.money(state.rest, state.typedCurrencyName))
                     } else {
                         stringResource(R.string.bill_own_hint)
                     },
@@ -263,7 +257,7 @@ private fun BillFormContent(
                                 OwnAmountField(
                                     value = form.ownAmounts[member.id].orEmpty(),
                                     isError = member.id in state.ownInvalid,
-                                    currencyName = data.currencyName,
+                                    currencyName = state.typedCurrencyName,
                                     onValueChange = { value ->
                                         onChange { it.copy(ownAmounts = it.ownAmounts + (member.id to value)) }
                                     },
@@ -414,6 +408,27 @@ private fun PaymentModeField(data: BillEditorData, paymentModeId: Long?, onChang
                 DropdownMenuItem(text = { Text(name) }, onClick = { onChange(id); expanded = false })
             }
         }
+    }
+}
+
+/** An error, or what gets saved when it differs from what's typed: "= 38,64 € · 1 USD = 0,92 €". */
+private fun amountSupportingText(state: EditBillUiState, currencyName: String): (@Composable () -> Unit)? {
+    if (state.showErrors && state.amountInvalid) return { Text(stringResource(R.string.bill_amount_invalid)) }
+    if (state.ownExceedTotal) {
+        return { Text(stringResource(R.string.bill_own_exceed_total, Format.money(-state.rest, state.typedCurrencyName))) }
+    }
+    val foreign = state.foreignCurrency
+    val result = state.amountResult
+    if (result == null && foreign == null) {
+        return if (state.amountFromOwn) { { Text(stringResource(R.string.bill_amount_from_own)) } } else null
+    }
+    return {
+        val parts = listOfNotNull(
+            stringResource(R.string.bill_amount_from_own).takeIf { state.amountFromOwn },
+            result?.let { stringResource(R.string.bill_amount_result, Format.money(it, currencyName)) },
+            foreign?.let { exchangeRateText(it, currencyName) },
+        )
+        Text(parts.joinToString(" · "))
     }
 }
 
