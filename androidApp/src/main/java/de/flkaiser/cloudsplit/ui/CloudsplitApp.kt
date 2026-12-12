@@ -18,14 +18,19 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.ui.about.AboutScreen
 import de.flkaiser.cloudsplit.ui.account.AccountProjectsScreen
 import de.flkaiser.cloudsplit.ui.bill.EditBillScreen
 import de.flkaiser.cloudsplit.ui.join.JoinProjectScreen
 import de.flkaiser.cloudsplit.ui.login.NextcloudLoginScreen
+import de.flkaiser.cloudsplit.ui.members.MembersScreen
 import de.flkaiser.cloudsplit.ui.project.ProjectScreen
+import de.flkaiser.cloudsplit.ui.project.TrashScreen
 import de.flkaiser.cloudsplit.ui.projects.ProjectsScreen
 import de.flkaiser.cloudsplit.ui.settings.SettingsScreen
+import de.flkaiser.cloudsplit.ui.common.appContainer
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -50,7 +55,20 @@ object SettingsRoute
 data class EditBillRoute(val projectId: Long, val billId: Long? = null)
 
 @Serializable
+data class TrashRoute(val projectId: Long)
+
+@Serializable
+data class MembersRoute(val projectId: Long)
+
+@Serializable
 object NextcloudLoginRoute
+
+/** Hands a bill deleted in the editor to the project screen, which offers to undo it. */
+private const val DELETED_BILL_KEY = "deleted_bill"
+
+private fun DeletedBill.toLongArray() = longArrayOf(projectId, billId, remoteId ?: -1)
+
+private fun LongArray.toDeletedBill() = DeletedBill(this[0], this[1], this[2].takeIf { it >= 0 })
 
 /** @param accountName name of a logged-in or Nextcloud app account, see NextcloudAccount. */
 @Serializable
@@ -62,6 +80,8 @@ fun CloudsplitApp(
     onIncomingLinkHandled: () -> Unit,
     incomingProjectId: StateFlow<Long?>,
     onIncomingProjectHandled: () -> Unit,
+    incomingNewBill: StateFlow<Long?> = MutableStateFlow(null),
+    onIncomingNewBillHandled: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     val link by incomingLink.collectAsStateWithLifecycle()
@@ -76,6 +96,18 @@ fun CloudsplitApp(
         openProjectId?.let {
             navController.navigate(ProjectRoute(it)) { popUpTo<ProjectsRoute>() }
             onIncomingProjectHandled()
+        }
+    }
+    val repository = appContainer().repository
+    val newBillProjectId by incomingNewBill.collectAsStateWithLifecycle()
+    LaunchedEffect(newBillProjectId) {
+        newBillProjectId?.let { projectId ->
+            // A shortcut can outlive its project.
+            if (projectId in repository.projectIds()) {
+                navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
+                navController.navigate(EditBillRoute(projectId))
+            }
+            onIncomingNewBillHandled()
         }
     }
     // Asked once per app start when a project is opened, so only people with projects are asked.
@@ -124,11 +156,17 @@ fun CloudsplitApp(
             if (!notificationPermissionAsked) {
                 RequestNotificationPermission(onAsked = { notificationPermissionAsked = true })
             }
+            val deletedBill by entry.savedStateHandle.getStateFlow<LongArray?>(DELETED_BILL_KEY, null)
+                .collectAsStateWithLifecycle()
             ProjectScreen(
                 projectId = projectId,
                 onBack = { navController.popBackStack() },
                 onAddBill = { navController.navigate(EditBillRoute(projectId)) },
                 onOpenBill = { navController.navigate(EditBillRoute(projectId, it)) },
+                onOpenTrash = { navController.navigate(TrashRoute(projectId)) },
+                onOpenMembers = { navController.navigate(MembersRoute(projectId)) },
+                deletedBill = deletedBill?.toDeletedBill(),
+                onDeletedBillShown = { entry.savedStateHandle[DELETED_BILL_KEY] = null },
             )
         }
         composable<EditBillRoute> { entry ->
@@ -136,7 +174,24 @@ fun CloudsplitApp(
             EditBillScreen(
                 projectId = route.projectId,
                 billId = route.billId,
-                onClose = { navController.popBackStack() },
+                onClose = { deleted ->
+                    if (deleted != null) {
+                        navController.previousBackStackEntry?.savedStateHandle?.set(DELETED_BILL_KEY, deleted.toLongArray())
+                    }
+                    navController.popBackStack()
+                },
+            )
+        }
+        composable<TrashRoute> { entry ->
+            TrashScreen(
+                projectId = entry.toRoute<TrashRoute>().projectId,
+                onBack = { navController.popBackStack() },
+            )
+        }
+        composable<MembersRoute> { entry ->
+            MembersScreen(
+                projectId = entry.toRoute<MembersRoute>().projectId,
+                onBack = { navController.popBackStack() },
             )
         }
         composable<AccountProjectsRoute> { entry ->

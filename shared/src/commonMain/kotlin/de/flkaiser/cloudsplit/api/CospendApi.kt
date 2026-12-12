@@ -106,6 +106,11 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
             query = listOfNotNull(lastChanged?.let { "lastChanged" to it.toString() }),
         )
 
+    /** Bills in the project's trash bin. */
+    suspend fun getTrashedBills(access: ProjectAccess): List<BillDto> =
+        send(HttpMethod.Get, access, listOf("bills"), BillsDto.serializer(), query = listOf("deleted" to "1"))
+            .bills.filter { it.deleted != 0 }
+
     /** Creates a bill and returns its server id. Needs participant access. */
     suspend fun createBill(access: ProjectAccess, bill: BillPayload): Long =
         send(HttpMethod.Post, access, listOf("bills"), Long.serializer(), body = bill.toJson())
@@ -122,9 +127,37 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         send(HttpMethod.Get, access, listOf("bills", billId.toString(), "repeat"), JsonElement.serializer())
             .let { (it as? JsonArray)?.size ?: 0 }
 
-    /** Moves the bill to the project's trash bin, where it can be restored in Cospend's web UI. */
+    /** Moves the bill to the project's trash bin; a bill already in there is deleted for good. */
     suspend fun deleteBill(access: ProjectAccess, billId: Long) {
         send(HttpMethod.Delete, access, listOf("bills", billId.toString()), JsonElement.serializer())
+    }
+
+    /** Takes the bill out of the trash bin again. Needs participant access. */
+    suspend fun restoreBill(access: ProjectAccess, billId: Long) {
+        send(HttpMethod.Put, access, listOf("bills", billId.toString()), JsonElement.serializer(), body = """{"deleted":0}""")
+    }
+
+    /** Deletes every bill in the trash bin for good. Needs participant access. */
+    suspend fun emptyTrash(access: ProjectAccess) {
+        send(HttpMethod.Delete, access, listOf("trash-bin"), JsonElement.serializer())
+    }
+
+    /** Adds a member and returns it as created. Needs maintainer access. */
+    suspend fun createMember(access: ProjectAccess, member: MemberPayload): MemberDto =
+        send(HttpMethod.Post, access, listOf("members"), MemberDto.serializer(), body = json.encodeToString(MemberPayload.serializer(), member))
+
+    /** Changes a member. Needs maintainer access. */
+    suspend fun editMember(access: ProjectAccess, memberId: Long, member: MemberPayload) {
+        val body = json.encodeToString(MemberEditPayload.serializer(), member.toEdit())
+        send(HttpMethod.Put, access, listOf("members", memberId.toString()), JsonElement.serializer(), body = body)
+    }
+
+    /**
+     * Deletes a member; Cospend only deactivates members that still have bills, trashed ones included.
+     * Needs maintainer access.
+     */
+    suspend fun deleteMember(access: ProjectAccess, memberId: Long) {
+        send(HttpMethod.Delete, access, listOf("members", memberId.toString()), JsonElement.serializer())
     }
 
     /** All projects the account owns or that are shared with it. */
@@ -230,6 +263,9 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         json.decodeFromString(ErrorDto.serializer(), body).text
     }.getOrNull() ?: runCatching {
         json.decodeFromString(OcsEnvelope.serializer(ErrorDto.serializer()), body).ocs.data.text
+    }.getOrNull() ?: runCatching {
+        // Some endpoints answer with just a string, e.g. creating a member whose name is taken.
+        json.decodeFromString(OcsEnvelope.serializer(String.serializer()), body).ocs.data.takeIf { it.isNotBlank() }
     }.getOrNull()
 
     companion object {

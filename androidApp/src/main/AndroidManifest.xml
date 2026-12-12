@@ -52,6 +52,18 @@
                 <data android:pathPattern="/.*/.*/.*/apps/cospend/s/.*" />
             </intent-filter>
         </activity>
+        <!-- Home screen widget with the balances of all projects, see BalanceWidget. -->
+        <receiver
+            android:name=".widget.BalanceWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_balance_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/balance_widget_info" />
+        </receiver>
         <!-- Runs the Nextcloud app's account chooser, see AccountPickerActivity. -->
         <activity
             android:name=".nextcloud.AccountPickerActivity"

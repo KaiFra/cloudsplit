@@ -26,6 +26,8 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Handshake
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Repeat
@@ -44,8 +46,10 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -66,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -77,6 +82,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.data.BillFilter
 import de.flkaiser.cloudsplit.data.BillItem
+import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.data.MemberBalance
 import de.flkaiser.cloudsplit.data.ProjectBalances
 import de.flkaiser.cloudsplit.data.ProjectDetails
@@ -87,10 +93,21 @@ import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
+import de.flkaiser.cloudsplit.widget.AppShortcuts
 import kotlinx.coroutines.flow.drop
 
 @Composable
-fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, onOpenBill: (billId: Long) -> Unit) {
+fun ProjectScreen(
+    projectId: Long,
+    onBack: () -> Unit,
+    onAddBill: () -> Unit,
+    onOpenBill: (billId: Long) -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenMembers: () -> Unit,
+    /** A bill just deleted in the editor, to offer undoing it. */
+    deletedBill: DeletedBill?,
+    onDeletedBillShown: () -> Unit,
+) {
     val container = appContainer()
     val viewModel = viewModel(key = "project-$projectId") { ProjectViewModel(projectId, container.repository) }
     val project by viewModel.project.collectAsStateWithLifecycle()
@@ -107,7 +124,19 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
     var sharing by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
-    LaunchedEffect(sync.left) { if (sync.left) onBack() }
+    val context = LocalContext.current
+    LaunchedEffect(sync.left) {
+        if (sync.left) {
+            AppShortcuts.projectLeft(context, projectId)
+            onBack()
+        }
+    }
+    // Offers the project as a launcher shortcut; updated when its name or access changes.
+    val shortcutName = project?.name
+    val shortcutCanEdit = project?.canEdit == true
+    LaunchedEffect(shortcutName, shortcutCanEdit) {
+        if (shortcutName != null && !sync.left) AppShortcuts.projectOpened(context, projectId, shortcutName, shortcutCanEdit)
+    }
 
     val error = sync.error
     val errorText = error?.let { errorMessage(it) }
@@ -116,6 +145,18 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
             snackbarHostState.showSnackbar(errorText, withDismissAction = true)
             viewModel.dismissError()
         }
+    }
+
+    val deletedText = stringResource(R.string.bill_deleted)
+    val undoText = stringResource(R.string.action_undo)
+    LaunchedEffect(deletedBill) {
+        if (deletedBill == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            deletedText, actionLabel = undoText, withDismissAction = true, duration = SnackbarDuration.Long,
+        )
+        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete(deletedBill)
+        // Cleared only now: clearing changes the key, which would cancel the snackbar.
+        onDeletedBillShown()
     }
 
     CompositionLocalProvider(LocalAvatarSource provides project?.let { AvatarSource(it.serverUrl, it.accountName) }) {
@@ -135,6 +176,8 @@ fun ProjectScreen(projectId: Long, onBack: () -> Unit, onAddBill: () -> Unit, on
             onSettle = { settling = true },
             onShare = { sharing = true },
             onLeave = { confirmLeave = true },
+            onOpenTrash = onOpenTrash,
+            onOpenMembers = onOpenMembers,
             billFilter = billFilter,
             onBillFilterChange = viewModel::setBillFilter,
         )
@@ -195,6 +238,8 @@ internal fun ProjectContent(
     onSettle: () -> Unit,
     onShare: () -> Unit,
     onLeave: () -> Unit,
+    onOpenTrash: () -> Unit = {},
+    onOpenMembers: () -> Unit = {},
     billFilter: BillFilter? = null,
     onBillFilterChange: (BillFilter?) -> Unit = {},
 ) {
@@ -244,6 +289,16 @@ internal fun ProjectContent(
                                     onClick = { menuOpen = false; onShare() },
                                 )
                             }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_members)) },
+                                leadingIcon = { Icon(Icons.Outlined.Groups, contentDescription = null) },
+                                onClick = { menuOpen = false; onOpenMembers() },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_trash)) },
+                                leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
+                                onClick = { menuOpen = false; onOpenTrash() },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_leave_project)) },
                                 leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null) },

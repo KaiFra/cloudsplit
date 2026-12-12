@@ -8,21 +8,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -32,7 +29,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,16 +38,28 @@ import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.sync.SyncSettings
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
+import de.flkaiser.cloudsplit.ui.theme.ColorSource
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(onBack: () -> Unit) {
     val settings = appContainer().syncSettings
     val interval by settings.intervalMinutes.collectAsStateWithLifecycle()
+    val theme = appContainer().themeSettings
+    val source by theme.source.collectAsStateWithLifecycle()
+    val customColor by theme.customColor.collectAsStateWithLifecycle()
+    val servers by theme.servers.collectAsStateWithLifecycle()
+    val selectedServer by theme.selectedServer.collectAsStateWithLifecycle()
+    val serverColors by theme.serverColors.collectAsStateWithLifecycle()
     val context = LocalContext.current
     SettingsContent(
         intervalMinutes = interval,
+        colors = ColorSettingsState(source, customColor, servers, selectedServer, serverColors),
         onBack = onBack,
         onIntervalChange = settings::setIntervalMinutes,
+        onColorSourceChange = theme::setSource,
+        onServerChange = theme::setNextcloudServer,
+        onCustomColorChange = theme::setCustomColor,
         onOpenNotificationSettings = {
             context.startActivity(
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -63,8 +73,12 @@ fun SettingsScreen(onBack: () -> Unit) {
 @Composable
 private fun SettingsContent(
     intervalMinutes: Int,
+    colors: ColorSettingsState,
     onBack: () -> Unit,
     onIntervalChange: (Int) -> Unit,
+    onColorSourceChange: (ColorSource) -> Unit,
+    onServerChange: (String) -> Unit,
+    onCustomColorChange: (Int) -> Unit,
     onOpenNotificationSettings: () -> Unit,
 ) {
     Scaffold(
@@ -86,29 +100,15 @@ private fun SettingsContent(
                 .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            ColorSection(colors, onColorSourceChange, onServerChange, onCustomColorChange)
             Text(
                 stringResource(R.string.settings_sync_title),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            Text(
-                stringResource(R.string.settings_sync_text),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
             )
             ElevatedCard(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Column(Modifier.selectableGroup()) {
-                    SyncSettings.OPTIONS.forEachIndexed { index, minutes ->
-                        if (index > 0) HorizontalDivider()
-                        IntervalItem(
-                            label = intervalLabel(minutes),
-                            selected = minutes == intervalMinutes,
-                            onClick = { onIntervalChange(minutes) },
-                        )
-                    }
-                }
+                IntervalSlider(intervalMinutes, onIntervalChange)
             }
             ElevatedCard(modifier = Modifier.fillMaxWidth().padding(top = 16.dp)) {
                 ListItem(
@@ -132,20 +132,47 @@ private fun intervalLabel(minutes: Int): String = when {
     else -> pluralStringResource(R.plurals.sync_interval_hours, minutes / 60, minutes / 60)
 }
 
+/** The interval as a slider from most often to never; the label above shows the chosen value. */
 @Composable
-private fun IntervalItem(label: String, selected: Boolean, onClick: () -> Unit) {
-    ListItem(
-        modifier = Modifier.selectable(selected = selected, onClick = onClick, role = Role.RadioButton),
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-        leadingContent = { RadioButton(selected = selected, onClick = null) },
-        headlineContent = { Text(label) },
-    )
+private fun IntervalSlider(intervalMinutes: Int, onIntervalChange: (Int) -> Unit) {
+    val options = SyncSettings.OPTIONS
+    val index = options.indexOf(intervalMinutes).coerceAtLeast(0)
+    val label = intervalLabel(options[index])
+    Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp)) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(R.string.settings_sync_text),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Slider(
+            value = index.toFloat(),
+            onValueChange = { value ->
+                val minutes = options[value.roundToInt().coerceIn(options.indices)]
+                if (minutes != intervalMinutes) onIntervalChange(minutes)
+            },
+            valueRange = 0f..options.lastIndex.toFloat(),
+            steps = options.size - 2,
+            modifier = Modifier.semantics { stateDescription = label },
+        )
+    }
 }
 
 @Preview
 @Composable
 private fun SettingsPreview() {
     CloudsplitTheme(dynamicColor = false) {
-        SettingsContent(intervalMinutes = 30, onBack = {}, onIntervalChange = {}, onOpenNotificationSettings = {})
+        SettingsContent(
+            intervalMinutes = 30,
+            colors = ColorSettingsState(
+                source = ColorSource.Nextcloud,
+                customColor = 0x0082C9,
+                servers = listOf("https://cloud.example.com", "https://nc.example.org"),
+                selectedServer = "https://cloud.example.com",
+                serverColors = mapOf("https://cloud.example.com" to 0x0082C9, "https://nc.example.org" to 0x43A047),
+            ),
+            onBack = {}, onIntervalChange = {}, onColorSourceChange = {}, onServerChange = {}, onCustomColorChange = {},
+            onOpenNotificationSettings = {},
+        )
     }
 }

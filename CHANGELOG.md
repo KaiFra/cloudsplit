@@ -10,16 +10,33 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ### Added
 
-- Log in to Nextcloud without the Nextcloud app: enter the server address, log in in the browser (two-factor authentication included) and see all your Cospend projects. Cloudsplit gets its own app password, stored encrypted on the device, and never sees your password
-- Log out of such an account in its project list; this also revokes the app password on the server
-- Scan the QR code of a Cospend project on the join screen, from Cospend's sharing settings or another phone's Cloudsplit
-- Paste a whole message with a share link on the join screen: Cloudsplit takes the link out of it. Below Android 12, tapping a Cospend web share link also offers to open it in Cloudsplit
-- Search and filter the bills of a project: by text (what, comment, payer, category), payer, category and date range, with the number and total of the bills found. Works offline
+- Choose the app color in the settings: the system colors (Material You from the wallpaper), the theming color of your Nextcloud, or a color of your own from a palette or a hue slider. With projects on several servers you pick which Nextcloud's color to use
+- Notifications about bills that others changed or deleted, besides new ones. They have their own notification category, so they can be turned off separately in the system settings
+- Manage the members of a project (menu > Members): add members, rename them, change their weight and color, deactivate or remove them. Needs maintainer access to the project and a connection. Members removed on the server now also disappear from the app
+- Home screen widget with who owes whom in each project; tapping a project opens it. It updates after every sync
+- App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
 - Payment mode for bills (card, cash, ...): choose one of the project's payment modes in the bill editor, search for it and filter the bills by it
 - Recurring bills: repeat a bill daily, weekly, every 2 weeks, on the 1st and 15th, monthly or yearly, every N days, weeks, months or years, optionally until a date and for everyone active at the time. Cospend creates the copies on the server; overdue ones right after syncing. Recurring bills carry an icon in the list and have their own filter
 
 ### Changed
 
+- The background sync interval in the settings is a slider instead of a list, to keep the settings short
+
+## [0.5.0] - 2026-12-11
+
+### Added
+
+- Log in to Nextcloud without the Nextcloud app: enter the server address, log in in the browser (two-factor authentication included) and see all your Cospend projects. Cloudsplit gets its own app password, stored encrypted on the device, and never sees your password
+- Log out of such an account in its project list; this also revokes the app password on the server
+- Scan the QR code of a Cospend project on the join screen, from Cospend's sharing settings or another phone's Cloudsplit
+- Paste a whole message with a share link on the join screen: Cloudsplit takes the link out of it. Below Android 12, tapping a Cospend web share link also offers to open it in Cloudsplit
+- Search and filter the bills of a project: by text (what, comment, payer, category), payer, category and date range, with the number and total of the bills found. Works offline
+- Undo deleting a bill from the message that appears after deleting it, even once the deletion was synced
+- Trash bin of a project (menu): see the deleted bills, restore them, delete them for good or empty the trash bin, like in Cospend's web interface
+
+### Changed
+
+- Deleting a bill no longer asks for confirmation, since it can be undone
 - Clearer join screen: accounts used before and the ways to add one form a single list, with profile pictures and whether the account is logged in here or comes from the Nextcloud app; the Join button sits below the share link
 - When the projects of a Nextcloud account can't be loaded, the screen explains why and what to do, instead of a message at the bottom that disappears
 
@@ -79,7 +96,8 @@ First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster w
 - Renamed the app from MoneyBuster to Cloudsplit, app id `de.flkaiser.cloudsplit`
 - IHateMoney and local-only projects from MoneyBuster are no longer supported
 
-[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.3.0
 [0.2.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.2.0

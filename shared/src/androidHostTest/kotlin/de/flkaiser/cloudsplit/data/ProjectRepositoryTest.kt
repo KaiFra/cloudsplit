@@ -38,6 +38,8 @@ class ProjectRepositoryTest {
         Fixtures.bill(10, 30.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
         Fixtures.bill(11, 60.0, payer = 2, owers = listOf(1, 2, 3), what = "Hotel"),
     )
+    private var projectResponse = Fixtures.projectInfo(paymentModes = Fixtures.PAYMENT_MODES)
+    private var trashResponse = Fixtures.bills(1700000100, listOf(10, 11))
     private val requestedUrls = mutableListOf<String>()
     /** Bill writes as "METHOD path-after-password body". */
     private val writes = mutableListOf<String>()
@@ -62,17 +64,22 @@ class ProjectRepositoryTest {
                 if (rejectWrites) {
                     return@MockEngine respond(Fixtures.ocs("""{"message":"Not a valid choice"}"""), HttpStatusCode.BadRequest, json)
                 }
-                val data = if (request.method == HttpMethod.Post) "${nextBillId++}" else "\"\""
+                val data = when {
+                    request.method == HttpMethod.Post && path.endsWith("members") ->
+                        """{"id":4,"name":"Dave","weight":1,"activated":true,"color":null,"userid":null}"""
+                    request.method == HttpMethod.Post -> "${nextBillId++}"
+                    else -> "\"\""
+                }
                 return@MockEngine respond(Fixtures.ocs(data), headers = json)
             }
-            val path = request.url.encodedPath
             val body = when {
-                path.endsWith("/bills") -> billsResponse
-                path.endsWith("/repeat") -> {
+                request.url.encodedPath.endsWith("/repeat") -> {
                     billsAfterRepeat?.let { billsResponse = it }
                     Fixtures.ocs(repeatResponse)
                 }
-                else -> Fixtures.projectInfo(paymentModes = Fixtures.PAYMENT_MODES)
+                !request.url.encodedPath.endsWith("/bills") -> projectResponse
+                request.url.parameters["deleted"] == "1" -> trashResponse
+                else -> billsResponse
             }
             respond(body, headers = json)
         })),
@@ -138,7 +145,7 @@ class ProjectRepositoryTest {
     @Test
     fun backgroundSyncReportsNewBills() = runTest {
         val id = repository.join(link)
-        // Pizza changed, Taxi is new: only Taxi is reported.
+        // Pizza changed, Taxi is new.
         billsResponse = Fixtures.bills(
             1700000200, listOf(10, 11, 12),
             Fixtures.bill(10, 40.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
@@ -148,7 +155,47 @@ class ProjectRepositoryTest {
 
         assertEquals("Trip", result.projectName)
         assertEquals(listOf(NewBill("Taxi", 8.0, "Bob")), result.newBills)
+        assertEquals(listOf(NewBill("Pizza", 40.0, "Alice")), result.changedBills)
+        assertTrue(result.deletedBills.isEmpty())
         assertEquals(listOf("Taxi", "Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun backgroundSyncReportsDeletedBills() = runTest {
+        val id = repository.join(link)
+        // Hotel is gone from the server, Pizza was moved to the trash bin.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10),
+            Fixtures.bill(10, 30.0, payer = 1, owers = listOf(1, 2), what = "Pizza", deleted = 1),
+        )
+
+        val result = repository.syncInBackground(id)!!
+
+        assertEquals(setOf(NewBill("Pizza", 30.0, "Alice"), NewBill("Hotel", 60.0, "Bob")), result.deletedBills.toSet())
+        assertTrue(result.newBills.isEmpty())
+        assertTrue(result.changedBills.isEmpty())
+        assertTrue(repository.observeBills(id).first().isEmpty())
+    }
+
+    @Test
+    fun backgroundSyncDoesNotReportOwnChanges() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.saveBill(id, pizza, repository.loadBill(pizza)!!.copy(amount = 35.0))
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        repository.deleteBill(hotel)
+        repository.refresh(id)
+        // The server answers with what this device uploaded.
+        billsResponse = Fixtures.bills(
+            1700000200, listOf(10),
+            Fixtures.bill(10, 35.0, payer = 1, owers = listOf(1, 2), what = "Pizza"),
+        )
+
+        val result = repository.syncInBackground(id)!!
+
+        assertTrue(result.newBills.isEmpty())
+        assertTrue(result.changedBills.isEmpty(), result.changedBills.toString())
+        assertTrue(result.deletedBills.isEmpty(), result.deletedBills.toString())
     }
 
     @Test
@@ -363,6 +410,89 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun deletionCanBeUndoneBeforeUpload() = runTest {
+        val id = repository.join(link)
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        val deleted = repository.deleteBill(hotel)!!
+
+        repository.undoDelete(deleted)
+        assertEquals(listOf("Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+
+        repository.refresh(id)
+        assertTrue(writes.none { it.startsWith("DELETE") }, writes.toString())
+    }
+
+    @Test
+    fun deletionCanBeUndoneAfterUpload() = runTest {
+        val id = repository.join(link)
+        val hotel = repository.observeBills(id).first().single { it.what == "Hotel" }.id
+        val deleted = repository.deleteBill(hotel)!!
+        repository.refresh(id)
+        assertEquals(listOf("Pizza"), repository.observeBills(id).first().map { it.what })
+
+        // The server has the bill again once it is restored.
+        billsResponse = Fixtures.bills(
+            1700000300, listOf(10, 11), Fixtures.bill(11, 60.0, payer = 2, owers = listOf(1, 2, 3), what = "Hotel"),
+        )
+        repository.undoDelete(deleted)
+
+        assertEquals(listOf("DELETE bills/11", """PUT bills/11 {"deleted":0}"""), writes)
+        assertEquals(listOf("Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+    }
+
+    @Test
+    fun deletingUnsyncedBillCanBeUndone() = runTest {
+        val id = repository.join(link)
+        val m = members(id)
+        val billId = repository.saveBill(id, null, BillDraft("Gum", 1.0, m.getValue("Alice"), setOf(m.getValue("Alice")), 1, null, ""))
+        val deleted = repository.deleteBill(billId)!!
+        assertNull(deleted.remoteId)
+
+        repository.undoDelete(deleted)
+        repository.refresh(id)
+
+        assertTrue(writes.single().startsWith("""POST bills {"what":"Gum""""), writes.single())
+    }
+
+    @Test
+    fun trashListsServerBillsAndPendingDeletions() = runTest {
+        val id = repository.join(link)
+        trashResponse = Fixtures.bills(
+            1700000100, listOf(10, 11), Fixtures.bill(20, 12.0, payer = 2, owers = listOf(1), what = "Old", deleted = 1),
+        )
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.deleteBill(pizza)
+
+        val trash = repository.trash(id)
+
+        assertTrue(requestedUrls.last().endsWith("/bills?deleted=1"), requestedUrls.last())
+        assertEquals(listOf("Old" to "Bob", "Pizza" to "Alice"), trash.map { it.what to it.payerName })
+        assertEquals(20L, trash[0].remoteId)
+        assertEquals(pizza, trash[1].localId)
+        assertTrue(trash[1].pending)
+    }
+
+    @Test
+    fun trashedBillsCanBeRestoredAndDeleted() = runTest {
+        val id = repository.join(link)
+        val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
+        repository.deleteBill(pizza)
+        val pending = repository.trash(id).single()
+        repository.restoreFromTrash(id, pending)
+        assertEquals(listOf("Hotel", "Pizza"), repository.observeBills(id).first().map { it.what })
+
+        repository.restoreFromTrash(id, pending.copy(remoteId = 20, localId = null))
+        repository.deleteFromTrash(id, 21)
+        repository.emptyTrash(id)
+
+        // The restore on the server syncs, which also uploads Pizza, restored here before.
+        assertEquals(
+            listOf("""PUT bills/20 {"deleted":0}""", "PUT bills/10", "DELETE bills/21", "DELETE trash-bin"),
+            writes.map { if (it.startsWith("PUT bills/10 ")) "PUT bills/10" else it },
+        )
+    }
+
+    @Test
     fun billEditedHereButDeletedOnServerIsCreatedAgain() = runTest {
         val id = repository.join(link)
         val pizza = repository.observeBills(id).first().single { it.what == "Pizza" }.id
@@ -407,5 +537,48 @@ class ProjectRepositoryTest {
         val write = writes.single()
         assertTrue(write.startsWith("""POST bills {"what":"Settlement","amount":30.0,"payer":3,"payedFor":"2","""), write)
         assertTrue(write.contains(""""categoryId":-11"""), write)
+    }
+
+    @Test
+    fun addMemberCreatesItOnTheServerAndSyncs() = runTest {
+        val id = repository.join(link)
+        writes.clear()
+        projectResponse = Fixtures.projectInfo().replace(
+            "\"members\":[",
+            """"members":[{"activated":true,"userid":null,"name":"Dave","id":4,"weight":1,"color":null,"lastchanged":1},""",
+        )
+
+        repository.addMember(id, MemberDraft(" Dave ", 1.5))
+
+        assertEquals(listOf("""POST members {"name":"Dave","weight":1.5,"active":1}"""), writes)
+        assertTrue(repository.observeMembers(id).first().any { it.name == "Dave" })
+    }
+
+    @Test
+    fun editMemberSendsActivatedAsString() = runTest {
+        val id = repository.join(link)
+        writes.clear()
+
+        repository.editMember(id, members(id).getValue("Carol"), MemberDraft("Caro", 2.0, activated = true, color = "#00ff00"))
+
+        assertEquals(listOf("""PUT members/3 {"name":"Caro","weight":2.0,"activated":"true","color":"#00ff00"}"""), writes)
+    }
+
+    @Test
+    fun membersDeletedOnTheServerAreRemovedUnlessBillsUseThem() = runTest {
+        val withDave = Fixtures.projectInfo().replace(
+            "\"members\":[",
+            """"members":[{"activated":true,"userid":null,"name":"Dave","id":4,"weight":1,"color":null,"lastchanged":1},""",
+        )
+        projectResponse = withDave
+        val id = repository.join(link)
+        assertTrue(members(id).containsKey("Dave"))
+
+        // Dave and Carol are gone on the server; Carol still owes for the hotel here.
+        projectResponse = Fixtures.projectInfo().replace(Regex(""",\s*\{[^{}]*"name":"Carol"[^{}]*\{[^{}]*\}[^{}]*\}"""), "")
+        assertTrue("Carol" !in projectResponse)
+        repository.refresh(id)
+
+        assertEquals(setOf("Alice", "Bob", "Carol"), members(id).keys)
     }
 }
