@@ -3,8 +3,8 @@
     <string name="app_name" translatable="false">Cloudsplit</string>
     <string name="projects_title">Projects</string>
     <string name="projects_empty_title">No projects yet</string>
-    <string name="projects_empty_text">Join a Cospend project with its share link or your Nextcloud account to see its bills and who owes whom.</string>
-    <string name="action_join_project">Join project</string>
+    <string name="projects_empty_text">Create a Cospend project or join one with its share link or your Nextcloud account to see its bills and who owes whom.</string>
+    <string name="action_join_project">Add project</string>
 
     <string name="action_back">Back</string>
     <string name="action_join">Join</string>
@@ -13,7 +13,13 @@
     <string name="action_show_password">Show password</string>
     <string name="action_hide_password">Hide password</string>
 
-    <string name="join_title">Join project</string>
+    <string name="join_title">Add project</string>
+    <string name="add_new_title">New project</string>
+    <string name="add_new_text">Start a new Cospend project in your Nextcloud account and invite the others.</string>
+    <string name="add_new_create">Create project</string>
+    <string name="add_new_create_text">Choose a name, then add the members</string>
+    <string name="add_new_choose_account">Create in which account?</string>
+    <string name="add_new_choose_account_text">The project is created in this Nextcloud account.</string>
     <string name="join_mode_link">Paste link</string>
     <string name="join_mode_manual">Enter manually</string>
     <string name="join_link_hint">Paste the share link of a Cospend project or scan its QR code. You find both in Cospend under the project\'s sharing settings.</string>
@@ -31,7 +37,7 @@
     <string name="join_insecure_warning">This server doesn\'t use HTTPS. Your data and password are sent unencrypted.</string>
     <string name="join_joining">Connecting…</string>
     <string name="join_already_joined">You already joined this project</string>
-    <string name="join_account_title">Nextcloud account</string>
+    <string name="join_account_title">Join with your Nextcloud account</string>
     <string name="join_account_text">See all Cospend projects of your Nextcloud account and join them, no share link needed.</string>
     <string name="join_account_logged_in">Logged in</string>
     <string name="join_account_app">Nextcloud app</string>
@@ -39,7 +45,7 @@
     <string name="join_log_in_text">Enter your server address and log in in the browser</string>
     <string name="join_use_app">Use the Nextcloud app</string>
     <string name="join_use_app_text">Choose an account the Nextcloud app on this phone is signed in to</string>
-    <string name="join_or_link">Share link</string>
+    <string name="join_or_link">Join with a share link</string>
     <string name="join_scan_qr">Scan QR code</string>
     <string name="scan_hint">Point the camera at the QR code of a Cospend project</string>
     <string name="scan_wrong_code">This QR code is not a Cospend project</string>

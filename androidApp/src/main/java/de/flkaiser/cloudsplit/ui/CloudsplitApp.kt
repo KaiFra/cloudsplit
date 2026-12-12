@@ -60,8 +60,9 @@ data class TrashRoute(val projectId: Long)
 @Serializable
 data class MembersRoute(val projectId: Long)
 
+/** @param createProject open "New project" in the account once logged in. */
 @Serializable
-object NextcloudLoginRoute
+data class NextcloudLoginRoute(val createProject: Boolean = false)
 
 /** Hands a bill deleted in the editor to the project screen, which offers to undo it. */
 private const val DELETED_BILL_KEY = "deleted_bill"
@@ -71,8 +72,9 @@ private fun DeletedBill.toLongArray() = longArrayOf(projectId, billId, remoteId 
 private fun LongArray.toDeletedBill() = DeletedBill(this[0], this[1], this[2].takeIf { it >= 0 })
 
 /** @param accountName name of a logged-in or Nextcloud app account, see NextcloudAccount. */
+/** @param createProject open "New project" right away. */
 @Serializable
-data class AccountProjectsRoute(val accountName: String)
+data class AccountProjectsRoute(val accountName: String, val createProject: Boolean = false)
 
 @Composable
 fun CloudsplitApp(
@@ -136,16 +138,19 @@ fun CloudsplitApp(
                         popUpTo<ProjectsRoute>()
                     }
                 },
-                onAccountChosen = { navController.navigate(AccountProjectsRoute(it)) },
-                onLogin = { navController.navigate(NextcloudLoginRoute) },
+                onAccountChosen = { accountName, create ->
+                    navController.navigate(AccountProjectsRoute(accountName, createProject = create))
+                },
+                onLogin = { create -> navController.navigate(NextcloudLoginRoute(createProject = create)) },
             )
         }
-        composable<NextcloudLoginRoute> {
+        composable<NextcloudLoginRoute> { entry ->
+            val createProject = entry.toRoute<NextcloudLoginRoute>().createProject
             NextcloudLoginScreen(
                 onBack = { navController.popBackStack() },
                 onLoggedIn = { accountName ->
                     // Back from the projects goes to the join screen, not to the login.
-                    navController.navigate(AccountProjectsRoute(accountName)) {
+                    navController.navigate(AccountProjectsRoute(accountName, createProject)) {
                         popUpTo<NextcloudLoginRoute> { inclusive = true }
                     }
                 },
@@ -195,8 +200,10 @@ fun CloudsplitApp(
             )
         }
         composable<AccountProjectsRoute> { entry ->
+            val route = entry.toRoute<AccountProjectsRoute>()
             AccountProjectsScreen(
-                accountName = entry.toRoute<AccountProjectsRoute>().accountName,
+                accountName = route.accountName,
+                startCreating = route.createProject,
                 onBack = { navController.popBackStack() },
                 onOpenProject = { projectId ->
                     navController.navigate(ProjectRoute(projectId)) { popUpTo<ProjectsRoute>() }
