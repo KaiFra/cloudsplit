@@ -8,6 +8,7 @@ import de.flkaiser.cloudsplit.data.DeletedBill
 import de.flkaiser.cloudsplit.data.MemberOption
 import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.domain.BillRepeat
+import de.flkaiser.cloudsplit.domain.OwnAmounts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +30,10 @@ data class BillForm(
     val timestamp: Long = 0,
     val categoryId: Long? = null,
     val comment: String = "",
+    /** Whether members can have their own amount, on top of their part of the shared rest. */
+    val ownAmountsOn: Boolean = false,
+    /** Own amounts by member, as typed. */
+    val ownAmounts: Map<Long, String> = emptyMap(),
     val paymentModeId: Long? = null,
     val repeat: BillRepeat = BillRepeat.NONE,
 )
@@ -45,12 +50,6 @@ data class EditBillUiState(
     /** The bill if it was deleted, so the project screen can offer to undo it. */
     val deleted: DeletedBill? = null,
 ) {
-    val amountValue: Double? = parseAmount(form.amount)
-    val whatMissing: Boolean = form.what.isBlank()
-    val amountInvalid: Boolean = amountValue == null || amountValue <= 0.0
-    val owersMissing: Boolean = form.owerIds.isEmpty()
-    val isValid: Boolean = !whatMissing && !amountInvalid && !owersMissing && form.payerId != null
-
     /**
      * Members to show: active ones plus deactivated ones the bill already involves,
      * so editing an old bill doesn't silently drop them.
@@ -58,12 +57,36 @@ data class EditBillUiState(
     val members: List<MemberOption> = data?.members.orEmpty()
         .filter { it.activated || it.id == form.payerId || it.id in form.owerIds }
 
-    /** What each selected ower pays, split by weight like Cospend does. */
+    /** Own amounts that were typed, of members shown; zero for unreadable ones. */
+    val ownValues: Map<Long, Double> = if (!form.ownAmountsOn) emptyMap() else members
+        .mapNotNull { member -> form.ownAmounts[member.id]?.takeIf(String::isNotBlank)?.let { member.id to (parseAmount(it) ?: 0.0) } }
+        .toMap()
+
+    /** Members whose own amount can't be read or is negative. */
+    val ownInvalid: Set<Long> = if (!form.ownAmountsOn) emptySet() else members
+        .filter { member -> form.ownAmounts[member.id]?.takeIf(String::isNotBlank)?.let { (parseAmount(it) ?: -1.0) < 0.0 } == true }
+        .map { it.id }
+        .toSet()
+
+    /** With own amounts, an empty amount means their sum (everyone pays only their own). */
+    val amountFromOwn: Boolean = form.ownAmountsOn && form.amount.isBlank()
+    val amountValue: Double? = if (amountFromOwn) ownValues.values.sum() else parseAmount(form.amount)
+
+    /** What the selected owers share: everything, or what's left after the own amounts. */
+    val rest: Double = amountValue?.let { if (form.ownAmountsOn) OwnAmounts.rest(it, ownValues) else it } ?: 0.0
+
+    val whatMissing: Boolean = form.what.isBlank()
+    val amountInvalid: Boolean = amountValue == null || amountValue <= 0.0
+    val ownExceedTotal: Boolean = form.ownAmountsOn && rest < 0.0
+    val owersMissing: Boolean = form.owerIds.isEmpty() && (!form.ownAmountsOn || rest > 0.0)
+    val isValid: Boolean = !whatMissing && !amountInvalid && !owersMissing && form.payerId != null &&
+        !ownExceedTotal && ownInvalid.isEmpty()
+
+    /** What each member pays: their own amount plus their part of the rest, split by weight like Cospend does. */
     val shares: Map<Long, Double> = run {
         val amount = amountValue ?: return@run emptyMap()
-        val owers = members.filter { it.id in form.owerIds }
-        val totalWeight = owers.sumOf { it.weight }
-        if (totalWeight <= 0.0) emptyMap() else owers.associate { it.id to amount * it.weight / totalWeight }
+        val owerIds = members.filter { it.id in form.owerIds }.map { it.id }.toSet()
+        OwnAmounts.shares(amount, owerIds, ownValues, members.associate { it.id to it.weight })
     }
 }
 
@@ -136,9 +159,16 @@ class EditBillViewModel(
             paymentModeId = form.paymentModeId,
             repeat = form.repeat,
         )
+        // Cospend bills can't hold own amounts, so those become one bill per member.
+        val drafts = if (form.ownAmountsOn) {
+            OwnAmounts.split(draft.amount, form.owerIds, state.ownValues)
+                .map { draft.copy(amount = it.amount, owerIds = it.owerIds) }
+        } else {
+            listOf(draft)
+        }
         _state.update { it.copy(done = true) }
         appScope.launch {
-            repository.saveBill(projectId, billId, draft)
+            repository.saveBills(projectId, billId, drafts)
             syncQuietly()
         }
     }
