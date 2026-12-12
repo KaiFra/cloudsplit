@@ -133,7 +133,7 @@ class CospendApiTest {
         assertEquals(listOf("lastChanged" to "7"), transport.requests.last().query)
         assertEquals("/ocs/v2.php/apps/cospend/api/v1/projects/trip/bills", transport.requests.last().path)
 
-        val id = api.createBill(accountProject, BillPayload("Pizza", 12.0, 1, "1,2", 1700000000, 0, 0, "", "n"))
+        val id = api.createBill(accountProject, BillPayload("Pizza", 12.0, 1, "1,2", 1700000000, 0, 0, "", "n", 1, "", 0))
         assertEquals(42, id)
         assertEquals(true, transport.requests.last().jsonBody?.contains("\"what\":\"Pizza\""))
     }

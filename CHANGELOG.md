@@ -16,6 +16,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Manage the members of a project (menu > Members): add members, rename them, change their weight and color, deactivate or remove them. Needs maintainer access to the project and a connection. Members removed on the server now also disappear from the app
 - Home screen widget with who owes whom in each project; tapping a project opens it. It updates after every sync
 - App shortcuts (long press on the app icon) for the projects opened last: add a bill right away, or open the project if it is view-only
+- Payment mode for bills (card, cash, ...): choose one of the project's payment modes in the bill editor, search for it and filter the bills by it
+- Recurring bills: repeat a bill daily, weekly, every 2 weeks, on the 1st and 15th, monthly or yearly, every N days, weeks, months or years, optionally until a date and for everyone active at the time. Cospend creates the copies on the server; overdue ones right after syncing. Recurring bills carry an icon in the list and have their own filter
 
 ### Changed
 

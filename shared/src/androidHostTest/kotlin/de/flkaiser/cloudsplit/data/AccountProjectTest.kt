@@ -145,7 +145,7 @@ class AccountProjectTest {
     }
 }
 
-/** Version 1 databases from earlier installs keep their data after the upgrade. */
+/** Databases from earlier installs keep their data after the upgrade. */
 class MigrationTest {
 
     @Test
@@ -153,6 +153,7 @@ class MigrationTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties().apply { put("foreign_keys", "true") })
         driver.execute(null, VERSION_1_PROJECT, 0)
         driver.execute(null, VERSION_1_MEMBER, 0)
+        driver.execute(null, VERSION_1_BILL, 0)
         driver.execute(
             null,
             "INSERT INTO project (server_url, token, password, name, currency_name, access_level, bills_last_changed, last_synced_at) " +
@@ -160,11 +161,17 @@ class MigrationTest {
             0,
         )
         driver.execute(null, "INSERT INTO member (project_id, remote_id, name, color) VALUES (1, 7, 'Alice', '#ff0000')", 0)
+        driver.execute(
+            null,
+            "INSERT INTO bill (project_id, remote_id, payer_id, amount, what, timestamp, repeat) " +
+                "VALUES (1, 3, 1, 12.5, 'Rent', 1700000000, 'm')",
+            0,
+        )
 
         CloudsplitDatabase.Schema.migrate(driver, 1, CloudsplitDatabase.Schema.version)
         val db = CloudsplitDatabase(driver)
 
-        assertEquals(2, CloudsplitDatabase.Schema.version)
+        assertEquals(3, CloudsplitDatabase.Schema.version)
         val project = db.projectQueries.selectById(1).executeAsOne()
         assertEquals("abcd1234", project.token)
         assertEquals("pw", project.password)
@@ -178,6 +185,12 @@ class MigrationTest {
 
         db.memberQueries.updateFromRemote("Alice", 1.0, true, "#ff0000", "alice", member.id)
         assertEquals("alice", db.memberQueries.selectByProject(1).executeAsList().single().user_id)
+
+        val bill = db.billQueries.selectById(1).executeAsOne()
+        assertEquals("m", bill.repeat)
+        assertEquals(1, bill.repeat_freq)
+        assertNull(bill.repeat_until)
+        assertEquals(false, bill.repeat_all_active)
     }
 
     private companion object {
@@ -205,6 +218,23 @@ class MigrationTest {
                 weight REAL NOT NULL DEFAULT 1.0,
                 activated INTEGER NOT NULL DEFAULT 1,
                 color TEXT,
+                sync_state INTEGER NOT NULL DEFAULT 0,
+                UNIQUE (project_id, remote_id)
+            )
+        """
+        const val VERSION_1_BILL = """
+            CREATE TABLE bill (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                project_id INTEGER NOT NULL REFERENCES project(id) ON DELETE CASCADE,
+                remote_id INTEGER,
+                payer_id INTEGER NOT NULL REFERENCES member(id) ON DELETE CASCADE,
+                amount REAL NOT NULL,
+                what TEXT NOT NULL,
+                comment TEXT NOT NULL DEFAULT '',
+                timestamp INTEGER NOT NULL,
+                category_id INTEGER,
+                payment_mode_id INTEGER,
+                repeat TEXT NOT NULL DEFAULT 'n',
                 sync_state INTEGER NOT NULL DEFAULT 0,
                 UNIQUE (project_id, remote_id)
             )

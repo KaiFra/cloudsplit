@@ -98,6 +98,7 @@ class ScreenshotTest {
                     accountName = null,
                     members = Sample.members.map { MemberOption(it.id, it.name, it.color, 1.0, true) },
                     categories = Sample.categories.map { CategoryOption(it.id, it.name, it.icon) },
+                    paymentModes = listOf(CategoryOption(1, "Card", "💳"), CategoryOption(2, "Cash", "💵")),
                     defaultPayerId = 1,
                 ),
                 form = BillForm(
@@ -108,6 +109,7 @@ class ScreenshotTest {
                     timestamp = fondue.timestamp,
                     categoryId = fondue.categoryId,
                     comment = "Le Bistrot, with wine",
+                    paymentModeId = 1,
                 ),
             ),
             onClose = {},

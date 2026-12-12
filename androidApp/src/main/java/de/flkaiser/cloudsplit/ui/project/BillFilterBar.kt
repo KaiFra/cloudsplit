@@ -15,6 +15,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
@@ -61,7 +62,7 @@ import java.time.ZoneOffset
 private class FilterOption(val id: Long, val label: String, val leading: (@Composable () -> Unit)?)
 
 /**
- * Search field and filter chips above the bill list. Payers and categories are offered from the
+ * Search field and filter chips above the bill list. Payers, categories and payment modes are offered from the
  * project's bills; [onChange] with null closes the search.
  */
 @Composable
@@ -124,6 +125,18 @@ internal fun BillFilterBar(
                 .sortedWith(compareBy({ it.id == BillFilter.NO_CATEGORY }, { it.id == REIMBURSEMENT_CATEGORY_ID }, { it.label.lowercase() }))
         }
 
+        val noPaymentMode = stringResource(R.string.bill_payment_mode_none)
+        val paymentModes = remember(bills, noPaymentMode) {
+            bills.distinctBy { it.paymentModeId }
+                .map { bill ->
+                    val icon = bill.paymentModeIcon?.takeIf { it.isNotBlank() }
+                    val leading: (@Composable () -> Unit)? = if (icon != null) ({ Text(icon) }) else null
+                    FilterOption(bill.paymentModeId ?: BillFilter.NO_PAYMENT_MODE, bill.paymentModeName ?: noPaymentMode, leading)
+                }
+                .sortedWith(compareBy({ it.id == BillFilter.NO_PAYMENT_MODE }, { it.label.lowercase() }))
+        }
+        val anyRepeating = remember(bills) { bills.any { it.repeats } }
+
         Row(
             Modifier
                 .fillMaxWidth()
@@ -149,7 +162,23 @@ internal fun BillFilterBar(
                     onSelectedChange = { onChange(filter.copy(categoryIds = it)) },
                 )
             }
+            if (paymentModes.size > 1) {
+                MultiSelectChip(
+                    title = stringResource(R.string.filter_payment_mode),
+                    options = paymentModes,
+                    selected = filter.paymentModeIds,
+                    onSelectedChange = { onChange(filter.copy(paymentModeIds = it)) },
+                )
+            }
             DateChip(filter, onChange = { from, until -> onChange(filter.copy(from = from, until = until)) })
+            if (anyRepeating || filter.repeatingOnly) {
+                FilterChip(
+                    selected = filter.repeatingOnly,
+                    onClick = { onChange(filter.copy(repeatingOnly = !filter.repeatingOnly)) },
+                    label = { Text(stringResource(R.string.filter_repeating)) },
+                    leadingIcon = { Icon(Icons.Outlined.Repeat, null, Modifier.size(FilterChipDefaults.IconSize)) },
+                )
+            }
         }
 
         if (!filter.isEmpty) {
