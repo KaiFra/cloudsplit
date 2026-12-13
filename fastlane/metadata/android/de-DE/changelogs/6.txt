@@ -1,0 +1,1 @@
+Cloudsplit 1.0: Projekte anlegen und Mitglieder verwalten (auf Wunsch mit Nextcloud-Nutzern verknüpft), wiederkehrende Ausgaben, Zahlungsarten, Fremdwährungen, eigene Beträge pro Person, ein Rechner im Betragsfeld, CSV-Export, ein Widget für die Salden, App-Shortcuts, eine eigene App-Farbe und eine deutsche Übersetzung.

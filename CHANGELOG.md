@@ -8,6 +8,8 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-13
+
 ### Added
 
 - Calculator in the amount field: type "12,50+8" or "3×4,20" and see the result below it. Buttons for + − × ÷ appear under the field, and "=" or the keyboard's Done key replaces the calculation with its result
@@ -24,7 +26,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 - Link members with Nextcloud users: when adding or editing a member of a project in a Nextcloud account, matching Nextcloud users are suggested while typing the name, like in Cospend's web interface. Linked members show the user's profile picture
 - Export a project as CSV (menu > Export as CSV), in the format of Cospend's own export: it can be imported into Cospend again or opened in a spreadsheet. Works offline and includes changes not synced yet
 - German translation, including the app color settings, payment modes and recurring bills. On Android 13 and later the app language can be chosen in the system settings
-- F-Droid store texts in English and German
+- F-Droid store texts in English and German, with release notes
 
 ### Fixed
 
@@ -37,6 +39,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 - After a CSV export, open the folder of the file or share it right away
 - "Synced …" under the project name reads "synced just now" instead of "0 minutes ago", stays up to date while the project is open, and in German no longer capitalizes "vor"
 - The background sync interval in the settings is a slider instead of a list, to keep the settings short
+- The README lists the new features and no longer has a roadmap
 
 ## [0.5.0] - 2026-12-11
 
@@ -112,7 +115,8 @@ First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster w
 - Renamed the app from MoneyBuster to Cloudsplit, app id `de.flkaiser.cloudsplit`
 - IHateMoney and local-only projects from MoneyBuster are no longer supported
 
-[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v1.0.0
 [0.5.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.4.0
 [0.3.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.3.0
