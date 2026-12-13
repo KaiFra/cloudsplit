@@ -13,8 +13,6 @@ Cloudsplit is a ground-up rewrite of [MoneyBuster](https://gitlab.com/eneiluj/mo
 built with modern Android tools (Kotlin, Jetpack Compose, Material 3) and a refreshed design.
 It focuses on Cospend only. IHateMoney and local-only projects from the original app are not supported.
 
-> **Almost 1.0:** you can join or create projects, manage members and bills, settle up, see statistics, share and export projects and get notified about changes. See the roadmap below.
-
 What makes it different from other shared budget managers?
 
 Your projects live on a Nextcloud instance of your choice, so you decide where your data goes and keep your privacy.
@@ -23,9 +21,10 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 
 * join Cospend projects with a share link, a QR code or your Nextcloud account, which finds all your projects: log in in the browser or use the account of the Nextcloud app
 * profile pictures of members with a Nextcloud account
-* create projects in your Nextcloud account and manage their members
+* create projects in your Nextcloud account and manage their members, linked with Nextcloud users if you like
 * see all bills of a project and manage them, even offline: changes sync when you are back online
-* search bills and filter them by payer, category and date
+* recurring bills, payment modes, foreign currencies, own amounts per person and a calculator in the amount field
+* search bills and filter them by payer, category, payment mode and date
 * see who owes whom and get a settlement plan with as few transfers as possible
 * get notified about new, changed and deleted bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
 * project statistics per member, category and month
@@ -43,25 +42,6 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 | Statistics | Share project | Edit bill | Dark theme |
 |:---:|:---:|:---:|:---:|
 | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/5_statistics.png" width="200" alt="Statistics"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/6_share.png" width="200" alt="Share project"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/7_edit_bill.png" width="200" alt="Edit bill"/> | <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/8_bills_dark.png" width="200" alt="Dark theme"/> |
-
-## :construction: Roadmap
-
-- [x] Project setup, Material 3 theme, settlement algorithm
-- [x] Join projects with a share link, bills list and balances (read-only, synced from the server)
-- [x] Add, edit and delete bills offline and sync them back
-- [x] Settle up: fewest payments or all through one member, share the plan, record payments
-- [x] Nextcloud SSO: find and join projects with the account of the Nextcloud app
-- [x] Sync in the background and notify about new bills
-- [x] Join via QR code
-- [x] Notifications when others change or delete bills
-- [x] Statistics, sharing projects
-- [x] Nextcloud account login without the Nextcloud app (Login Flow v2)
-- [x] Search and filter bills
-- [x] Undo deleting bills, trash bin
-- [x] Manage members, create projects
-- [x] Balance widget and app shortcuts, CSV export
-- [x] German translation, F-Droid metadata
-- [ ] Release 1.0 and publish on F-Droid
 
 ## :link: Requirements
 
