@@ -166,6 +166,31 @@ class CospendApiTest {
     }
 
     @Test
+    fun searchesNextcloudUsers() = runTest {
+        val users = """[{"id":"bob","label":"Bob Builder","icon":"icon-user","source":"users"},""" +
+            """{"id":"team","label":"Team","source":"groups"},{"id":"carol","label":"Carol","source":"users"}]"""
+        val transport = FakeAccountTransport { RawResponse(200, Fixtures.ocs(users).encodeToByteArray()) }
+        val found = CospendApi(createCospendHttpClient(MockEngine { error("unused") }), transport).searchUsers(account, "bo")
+
+        assertEquals(listOf("bob" to "Bob Builder", "carol" to "Carol"), found.map { it.id to it.label })
+        val request = transport.requests.single()
+        assertEquals("/ocs/v2.php/core/autocomplete/get", request.path)
+        assertEquals("bo", request.query.toMap()["search"])
+        assertEquals("0", request.query.toMap()["shareTypes[]"])
+    }
+
+    @Test
+    fun editingAMemberCanLinkANextcloudUser() = runTest {
+        val transport = FakeAccountTransport { RawResponse(200, Fixtures.ocs("{}").encodeToByteArray()) }
+        CospendApi(createCospendHttpClient(MockEngine { error("unused") }), transport)
+            .editMember(accountProject, 2, MemberPayload("Bob", 1.0, userId = "bob"))
+        assertEquals(
+            """{"name":"Bob","weight":1.0,"activated":"true","userId":"bob"}""",
+            transport.requests.single().jsonBody,
+        )
+    }
+
+    @Test
     fun accountProjectsNeedATransport() = runTest {
         val e = assertFailsWith<CospendException> { api(body = "").getProject(accountProject) }
         assertEquals(CospendException.Kind.AccountUnavailable, e.kind)

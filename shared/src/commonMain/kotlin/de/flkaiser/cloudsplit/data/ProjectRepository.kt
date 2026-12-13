@@ -243,7 +243,15 @@ data class MemberDraft(
     val activated: Boolean = true,
     /** "#rrggbb", or null to keep the current one (or let Cospend pick one for a new member). */
     val color: String? = null,
+    /**
+     * Nextcloud user to link the member with, "" to unlink it, or null to keep the current link
+     * (none for a new member).
+     */
+    val userId: String? = null,
 )
+
+/** A Nextcloud user that can be linked to a member. */
+data class NextcloudUser(val id: String, val displayName: String)
 
 private val TRANSLITERATIONS: Map<Char, String> = buildMap {
     put('ä', "ae"); put('ö', "oe"); put('ü', "ue"); put('ß', "ss"); put('æ', "ae"); put('ø', "o"); put('å', "a")
@@ -398,7 +406,8 @@ class ProjectRepository(
 
     /** Adds a member on the server, then syncs. Needs a connection, unlike bills. */
     suspend fun addMember(projectId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
-        api.createMember(access, draft.toPayload())
+        // A new member has no link to remove.
+        api.createMember(access, draft.copy(userId = draft.userId?.ifEmpty { null }).toPayload())
     }
 
     /** Changes a member (local id) on the server, then syncs. */
@@ -415,7 +424,18 @@ class ProjectRepository(
     }
 
     private fun MemberDraft.toPayload() =
-        MemberPayload(name.trim(), weight, active = if (activated) 1 else 0, color = color)
+        MemberPayload(name.trim(), weight, active = if (activated) 1 else 0, color = color, userId = userId)
+
+    /**
+     * Nextcloud users of the project's server matching [search], to link members with. Empty for
+     * projects joined by share link, which can't look up users.
+     */
+    suspend fun searchUsers(projectId: Long, search: String): List<NextcloudUser> = withContext(ioDispatcher) {
+        val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withContext emptyList()
+        val access = project.access() as? AccountProject ?: return@withContext emptyList()
+        if (search.isBlank()) return@withContext emptyList()
+        api.searchUsers(access.account, search.trim()).map { NextcloudUser(it.id, it.label.ifBlank { it.id }) }
+    }
 
     private fun remoteMemberId(memberId: Long): Long =
         db.memberQueries.selectById(memberId).executeAsOneOrNull()?.remote_id

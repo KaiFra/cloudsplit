@@ -15,11 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.PersonRemove
@@ -63,6 +66,7 @@ import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.data.MemberDraft
 import de.flkaiser.cloudsplit.data.MemberOption
+import de.flkaiser.cloudsplit.data.NextcloudUser
 import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.LocalAvatarSource
@@ -82,10 +86,14 @@ private val MEMBER_COLORS = listOf(
 @Composable
 fun MembersScreen(projectId: Long, onBack: () -> Unit) {
     val container = appContainer()
-    val viewModel = viewModel(key = "members-$projectId") { MembersViewModel(projectId, container.repository) }
+    val viewModel = viewModel(key = "members-$projectId") {
+        MembersViewModel(projectId, container.repository) { container.nextcloudAccounts.get(it)?.userId }
+    }
     val project by viewModel.project.collectAsStateWithLifecycle()
     val members by viewModel.members.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val userSuggestions by viewModel.userSuggestions.collectAsStateWithLifecycle()
+    val avatarSource = project?.let { AvatarSource(it.serverUrl, it.accountName) }
     val canManage = project?.canManageMembers == true
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -132,7 +140,7 @@ fun MembersScreen(projectId: Long, onBack: () -> Unit) {
             }
         },
     ) { padding ->
-        CompositionLocalProvider(LocalAvatarSource provides project?.let { AvatarSource(it.serverUrl, it.accountName) }) {
+        CompositionLocalProvider(LocalAvatarSource provides avatarSource) {
             PullToRefreshBox(
                 isRefreshing = busy,
                 onRefresh = viewModel::refresh,
@@ -171,16 +179,24 @@ fun MembersScreen(projectId: Long, onBack: () -> Unit) {
     editingId?.let { id ->
         val member = members.orEmpty().firstOrNull { it.id == id }
         if (id != NEW_MEMBER && member == null) return@let
-        MemberDialog(
-            member = member,
-            takenNames = members.orEmpty().filter { it.id != id }.map { it.name.trim().lowercase() }.toSet(),
-            onSave = { draft ->
-                editingId = null
-                if (member == null) viewModel.add(draft) else viewModel.edit(member.id, draft)
-            },
-            onRemove = member?.let { { editingId = null; confirmRemove = it } },
-            onDismiss = { editingId = null },
-        )
+        val others = members.orEmpty().filter { it.id != id }
+        CompositionLocalProvider(LocalAvatarSource provides avatarSource) {
+            MemberDialog(
+                member = member,
+                takenNames = others.map { it.name.trim().lowercase() }.toSet(),
+                // Only projects of a Nextcloud account can look up users.
+                canLinkUsers = project?.accountName != null,
+                userSuggestions = userSuggestions.filter { user -> others.none { it.userId == user.id } },
+                onSearchUsers = viewModel::searchUsers,
+                onSave = { draft ->
+                    editingId = null
+                    viewModel.searchUsers("")
+                    if (member == null) viewModel.add(draft) else viewModel.edit(member.id, draft)
+                },
+                onRemove = member?.let { { editingId = null; confirmRemove = it } },
+                onDismiss = { editingId = null; viewModel.searchUsers("") },
+            )
+        }
     }
 
     confirmRemove?.let { member ->
@@ -208,6 +224,7 @@ private fun MemberRow(member: MemberOption, onClick: (() -> Unit)?) {
     val details = buildList {
         add(stringResource(R.string.member_weight, formatWeight(member.weight)))
         if (!member.activated) add(stringResource(R.string.member_state_deactivated))
+        member.userId?.let { add(stringResource(R.string.member_linked_user, it)) }
     }.joinToString(" · ")
     ListItem(
         modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
@@ -230,6 +247,9 @@ private fun formatWeight(weight: Double): String =
 private fun MemberDialog(
     member: MemberOption?,
     takenNames: Set<String>,
+    canLinkUsers: Boolean,
+    userSuggestions: List<NextcloudUser>,
+    onSearchUsers: (String) -> Unit,
     onSave: (MemberDraft) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -238,6 +258,10 @@ private fun MemberDialog(
     var weight by rememberSaveable { mutableStateOf(member?.let { formatWeight(it.weight) } ?: "1") }
     var activated by rememberSaveable { mutableStateOf(member?.activated ?: true) }
     var color by rememberSaveable { mutableStateOf(member?.color) }
+    // Nextcloud user the member is linked with, null for none.
+    var linkedUser by rememberSaveable { mutableStateOf(member?.userId) }
+
+    LaunchedEffect(name, linkedUser) { if (canLinkUsers && linkedUser == null) onSearchUsers(name) }
 
     val weightValue = weight.replace(',', '.').toDoubleOrNull()?.takeIf { it >= 0 }
     val nameTaken = name.trim().lowercase() in takenNames
@@ -247,19 +271,36 @@ private fun MemberDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (member == null) R.string.add_member_title else R.string.edit_member_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(R.string.member_name_label)) },
                     singleLine = true,
                     isError = nameTaken,
-                    supportingText = if (nameTaken) {
-                        { Text(stringResource(R.string.member_name_taken)) }
-                    } else null,
+                    supportingText = when {
+                        nameTaken -> {
+                            { Text(stringResource(R.string.member_name_taken)) }
+                        }
+                        canLinkUsers && linkedUser == null -> {
+                            { Text(stringResource(R.string.member_name_help_users)) }
+                        }
+                        else -> null
+                    },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                val linked = linkedUser
+                if (linked != null) {
+                    LinkedUserRow(linked, color, onUnlink = { linkedUser = null })
+                } else if (canLinkUsers && name.isNotBlank()) {
+                    userSuggestions.take(MAX_SUGGESTIONS).forEach { user ->
+                        UserSuggestion(user, color) {
+                            linkedUser = user.id
+                            name = user.displayName
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = weight,
                     onValueChange = { weight = it },
@@ -292,7 +333,15 @@ private fun MemberDialog(
         confirmButton = {
             TextButton(
                 enabled = valid,
-                onClick = { onSave(MemberDraft(name.trim(), weightValue ?: 1.0, activated, color)) },
+                onClick = {
+                    // null keeps the link as it is, "" removes it.
+                    val userId = when (linkedUser) {
+                        member?.userId -> null
+                        null -> ""
+                        else -> linkedUser
+                    }
+                    onSave(MemberDraft(name.trim(), weightValue ?: 1.0, activated, color, userId))
+                },
             ) { Text(stringResource(R.string.action_save)) }
         },
         dismissButton = {
@@ -304,6 +353,43 @@ private fun MemberDialog(
             }
         },
     )
+}
+
+private const val MAX_SUGGESTIONS = 5
+
+/** The Nextcloud user a member is linked with, with a button to unlink it. */
+@Composable
+private fun LinkedUserRow(userId: String, color: String?, onUnlink: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Avatar(userId, color, userId = userId, size = 32.dp)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.member_user_label), style = MaterialTheme.typography.labelMedium)
+            Text(userId, style = MaterialTheme.typography.bodyMedium)
+        }
+        IconButton(onClick = onUnlink) {
+            Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.member_user_unlink))
+        }
+    }
+}
+
+/** A Nextcloud user matching the typed name; tapping it links the member with the user. */
+@Composable
+private fun UserSuggestion(user: NextcloudUser, color: String?, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Avatar(user.displayName, color, userId = user.id, size = 32.dp)
+        Column(Modifier.weight(1f)) {
+            Text(user.displayName, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                stringResource(R.string.member_user_suggestion, user.id),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @Composable

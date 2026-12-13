@@ -146,7 +146,8 @@ data class MemberPayload(
     /** Nextcloud user to link the member with; that user then gets access to the project. */
     val userId: String? = null,
 ) {
-    internal fun toEdit() = MemberEditPayload(name, weight, if (active != 0) "true" else "false", color)
+    /** For editing, [userId] "" unlinks the member and null keeps the current link. */
+    internal fun toEdit() = MemberEditPayload(name, weight, if (active != 0) "true" else "false", color, userId)
 }
 
 @Serializable
@@ -159,6 +160,18 @@ internal data class MemberEditPayload(
     val weight: Double,
     val activated: String,
     val color: String? = null,
+    /** Nextcloud user to link, "" to unlink, null to keep. */
+    val userId: String? = null,
+)
+
+/** A Nextcloud user found by Nextcloud's autocomplete search. */
+@Serializable
+data class NextcloudUserDto(
+    val id: String,
+    /** Display name */
+    val label: String = "",
+    /** `users` for Nextcloud users; other sources (groups, e-mails) aren't members. */
+    val source: String = "users",
 )
 
 /** PHP encodes an empty associative array as `[]` instead of `{}`, so accept both. */
