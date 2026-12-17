@@ -2,6 +2,7 @@ package de.flkaiser.cloudsplit.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.flkaiser.cloudsplit.api.CospendApi
+import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.FakeAccountTransport
 import de.flkaiser.cloudsplit.api.Fixtures
 import de.flkaiser.cloudsplit.api.RawResponse
@@ -181,10 +182,13 @@ class AccountProjectTest {
         val id = repository.join(AccountProject(account, "trip"))
         transport.requests.clear()
 
-        repository.addMember(id, MemberDraft("Dave", 1.0, userId = "nobody"))
+        // The member is saved, but the failed share is reported.
+        val e = assertFailsWith<CospendException> { repository.addMember(id, MemberDraft("Dave", 1.0, userId = "nobody")) }
+        assertEquals(CospendException.Kind.Rejected, e.kind)
+        assertTrue(e.message!!.contains("nobody"), e.message)
         repository.refresh(id)
 
-        // Cospend refused, so the check counts as done and isn't repeated.
+        // Cospend refused, so the check on sync counts as done and isn't repeated.
         assertEquals(2, transport.requests.count { it.path.endsWith("/user-share") })
     }
 

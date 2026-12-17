@@ -48,6 +48,9 @@ class MembersViewModel(
 
     private val userQuery = MutableStateFlow("")
 
+    /** A search error was shown since the last search that worked. */
+    private var searchErrorShown = false
+
     /** Nextcloud users matching the text given to [searchUsers]; empty for share links. */
     @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
     val userSuggestions: StateFlow<List<NextcloudUser>> = userQuery
@@ -65,11 +68,16 @@ class MembersViewModel(
         val accountName = project.value?.accountName ?: return emptyList()
         val me = ownUserId(accountName)?.takeIf { it.isNotEmpty() && it.contains(query, ignoreCase = true) }
         val found = try {
-            repository.searchUsers(projectId, query)
+            repository.searchUsers(projectId, query).also { searchErrorShown = false }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            // Suggestions are a help; typing a plain name still works without them.
+            // Suggestions are a help; typing a plain name still works without them. Say once why
+            // there are none, not on every letter typed.
+            if (!searchErrorShown) {
+                searchErrorShown = true
+                _errors.tryEmit(e)
+            }
             emptyList()
         }
         return listOfNotNull(me?.let { NextcloudUser(it, it) }) + found.filter { it.id != me }

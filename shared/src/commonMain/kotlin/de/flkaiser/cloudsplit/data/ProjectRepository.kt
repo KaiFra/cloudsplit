@@ -424,6 +424,7 @@ class ProjectRepository(
      */
     suspend fun removeMember(projectId: Long, memberId: Long) = changeMembers(projectId) { access ->
         api.deleteMember(access, remoteMemberId(memberId))
+        null
     }
 
     private fun MemberDraft.toPayload() =
@@ -444,28 +445,32 @@ class ProjectRepository(
      * Shares an account project with the Nextcloud users of linked members, like Cospend's web
      * interface does after creating or editing such a member: the link alone doesn't make the project
      * show up for them. Skips users that already have access. [info] saves fetching the project
-     * again. Returns false if a share couldn't be created for another reason than Cospend refusing it
-     * (e.g. no connection), so it can be tried again.
+     * again. Returns the first failure, or null if every user has access now.
      */
-    private suspend fun shareWithUsers(access: ProjectAccess, userIds: Collection<String>, info: ProjectInfoDto? = null): Boolean {
-        if (access !is AccountProject) return true
+    private suspend fun shareWithUsers(
+        access: ProjectAccess,
+        userIds: Collection<String>,
+        info: ProjectInfoDto? = null,
+    ): CospendException? {
+        if (access !is AccountProject) return null
         val wanted = userIds.filterTo(LinkedHashSet()) { it.isNotBlank() }
-        if (wanted.isEmpty()) return true
+        if (wanted.isEmpty()) return null
         val project = info ?: api.getProject(access)
-        if (project.myAccessLevel < CospendApi.ACCESS_PARTICIPANT) return true
+        if (project.myAccessLevel < CospendApi.ACCESS_PARTICIPANT) return null
         val shared = project.shares.filter { it.type == ShareDto.TYPE_USER }.mapNotNullTo(HashSet()) { it.userId }
-        var complete = true
+        var failure: CospendException? = null
         for (userId in wanted) {
             if (userId == project.ownerId || userId in shared) continue
             try {
                 api.createUserShare(access, userId)
             } catch (e: CospendException) {
-                // Rejected: e.g. the account's own user (with access through a group) or a deleted user.
-                // The member is saved either way; access can still be given in Cospend's web interface.
-                if (e.kind != CospendException.Kind.Rejected) complete = false
+                // Keep going with the others; the member is saved either way.
+                failure = failure ?: CospendException(
+                    e.kind, "Sharing the project with $userId failed" + (e.message?.let { ": $it" } ?: ""), e,
+                )
             }
         }
-        return complete
+        return failure
     }
 
     /**
@@ -477,22 +482,32 @@ class ProjectRepository(
         val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return
         if (project.shares_checked != 0L) return
         val userIds = info.members.filter { it.activated }.mapNotNull { it.userId }
-        if (shareWithUsers(access, userIds, info)) db.projectQueries.markSharesChecked(projectId)
+        val failure = shareWithUsers(access, userIds, info)
+        // Cospend refusing (e.g. the own user with access through a group, or a deleted user) won't
+        // change by trying again; anything else, like no connection, is tried with the next sync.
+        if (failure == null || failure.kind == CospendException.Kind.Rejected) {
+            db.projectQueries.markSharesChecked(projectId)
+        }
     }
 
     private fun remoteMemberId(memberId: Long): Long =
         db.memberQueries.selectById(memberId).executeAsOneOrNull()?.remote_id
             ?: throw CospendException(CospendException.Kind.NotFound, "Member not on the server")
 
-    /** Runs a member change on the server, then pulls the project so the change shows here. */
-    private suspend fun changeMembers(projectId: Long, change: suspend (ProjectAccess) -> Unit) =
+    /**
+     * Runs a member change on the server, then pulls the project so the change shows here. The
+     * change returns a failure that comes after the member was saved (sharing the project), which is
+     * thrown once the project is pulled.
+     */
+    private suspend fun changeMembers(projectId: Long, change: suspend (ProjectAccess) -> CospendException?) =
         withContext(ioDispatcher) {
-            syncMutex.withLock {
-                val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
-                change(project.access())
+            val failure = syncMutex.withLock {
+                val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock null
+                val failure = change(project.access())
                 pull(projectId, full = true)
+                failure
             }
-            Unit
+            if (failure != null) throw failure
         }
 
     /** Fetches the project from the server and stores it locally. Returns the local project id. */
