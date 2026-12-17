@@ -1,0 +1,2 @@
+-- Version 4 -> 5: whether linked members' access to the project was checked.
+ALTER TABLE project ADD COLUMN shares_checked INTEGER NOT NULL DEFAULT 0;

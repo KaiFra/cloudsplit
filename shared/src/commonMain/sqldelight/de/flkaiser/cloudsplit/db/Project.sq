@@ -15,6 +15,9 @@ CREATE TABLE project (
     -- Name of the Nextcloud app account the project is accessed with; null for share links.
     -- Added in schema version 2, so it comes last (see 1.sqm).
     account_name TEXT,
+    -- 1 once Cloudsplit made sure members linked with Nextcloud users have access to the project
+    -- (earlier versions linked them without sharing the project). Added in schema version 5 (see 4.sqm).
+    shares_checked INTEGER NOT NULL DEFAULT 0,
     UNIQUE (server_url, token)
 );
 
@@ -36,6 +39,9 @@ SELECT last_insert_rowid();
 
 updateInfo:
 UPDATE project SET name = ?, currency_name = ?, access_level = ? WHERE id = ?;
+
+markSharesChecked:
+UPDATE project SET shares_checked = 1 WHERE id = ?;
 
 updateSynced:
 UPDATE project SET bills_last_changed = ?, last_synced_at = ? WHERE id = ?;

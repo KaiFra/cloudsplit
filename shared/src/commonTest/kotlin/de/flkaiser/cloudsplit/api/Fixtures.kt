@@ -7,6 +7,7 @@ object Fixtures {
         categories: String = CATEGORIES,
         paymentModes: String = "[]",
         currencies: String = CURRENCIES,
+        shares: String = "[]",
     ) = """
         {"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":{
           "id":"trip","name":"$name","email":null,"autoexport":"n","lastchanged":1700000000,
@@ -19,7 +20,7 @@ object Fixtures {
             {"activated":false,"userid":null,"name":"Carol","id":3,"weight":2,"color":{"r":0,"g":128,"b":255},"lastchanged":1700000000}
           ],
           "balance":{"1":45.0,"2":-45.0,"3":0},
-          "shares":[],"currencies":$currencies,
+          "userid":"kai","shares":$shares,"currencies":$currencies,
           "categories":$categories,
           "paymentmodes":$paymentModes
         }}}

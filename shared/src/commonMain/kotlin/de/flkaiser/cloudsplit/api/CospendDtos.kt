@@ -47,7 +47,23 @@ data class ProjectInfoDto(
     val paymentmodes: Map<String, CategoryDto> = emptyMap(),
     /** Extra currencies bills can be entered in; amounts are always stored in [currencyName]. */
     val currencies: List<CurrencyDto> = emptyList(),
+    /** Nextcloud user who owns the project. */
+    @SerialName("userid") val ownerId: String? = null,
+    /** Who else has access: Nextcloud users, groups, circles and share links. */
+    val shares: List<ShareDto> = emptyList(),
 )
+
+/** An access to a project; only Nextcloud user shares matter here. */
+@Serializable
+data class ShareDto(
+    /** `u` for a Nextcloud user, `g` group, `c` circle, `l` share link, `f` federated. */
+    val type: String,
+    @SerialName("userid") val userId: String? = null,
+) {
+    companion object {
+        const val TYPE_USER = "u"
+    }
+}
 
 @Serializable
 data class CurrencyDto(
@@ -143,7 +159,10 @@ data class MemberPayload(
     val active: Int = 1,
     /** "#rrggbb", or null for one Cospend picks. */
     val color: String? = null,
-    /** Nextcloud user to link the member with; that user then gets access to the project. */
+    /**
+     * Nextcloud user to link the member with. That alone doesn't give the user access to the
+     * project, see [CospendApi.createUserShare].
+     */
     val userId: String? = null,
 ) {
     /** For editing, [userId] "" unlinks the member and null keeps the current link. */
@@ -152,6 +171,23 @@ data class MemberPayload(
 
 @Serializable
 internal data class CreateProjectPayload(val id: String, val name: String)
+
+/** Body for sharing a project with a Nextcloud user. */
+@Serializable
+internal data class UserSharePayload(
+    val userId: String,
+    /** 1 viewer, 2 participant, 3 maintainer, 4 admin. */
+    val accessLevel: Int,
+    /** false like Cospend's web interface for shares that come with a member. */
+    val manuallyAdded: Boolean,
+)
+
+/** The logged-in Nextcloud user, from `/ocs/v2.php/cloud/user`. */
+@Serializable
+data class CurrentUserDto(
+    val id: String,
+    @SerialName("display-name") val displayName: String? = null,
+)
 
 /** Body for editing a member; Cospend wants `activated` as the string "true" or "false". */
 @Serializable

@@ -10,6 +10,7 @@ import de.flkaiser.cloudsplit.api.CospendApi
 import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.MemberPayload
 import de.flkaiser.cloudsplit.api.ProjectInfoDto
+import de.flkaiser.cloudsplit.api.ShareDto
 import de.flkaiser.cloudsplit.db.CloudsplitDatabase
 import de.flkaiser.cloudsplit.domain.Balances
 import de.flkaiser.cloudsplit.domain.CospendCsv
@@ -408,11 +409,13 @@ class ProjectRepository(
     suspend fun addMember(projectId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
         // A new member has no link to remove.
         api.createMember(access, draft.copy(userId = draft.userId?.ifEmpty { null }).toPayload())
+        shareWithUsers(access, listOfNotNull(draft.userId))
     }
 
     /** Changes a member (local id) on the server, then syncs. */
     suspend fun editMember(projectId: Long, memberId: Long, draft: MemberDraft) = changeMembers(projectId) { access ->
         api.editMember(access, remoteMemberId(memberId), draft.toPayload())
+        shareWithUsers(access, listOfNotNull(draft.userId))
     }
 
     /**
@@ -435,6 +438,46 @@ class ProjectRepository(
         val access = project.access() as? AccountProject ?: return@withContext emptyList()
         if (search.isBlank()) return@withContext emptyList()
         api.searchUsers(access.account, search.trim()).map { NextcloudUser(it.id, it.label.ifBlank { it.id }) }
+    }
+
+    /**
+     * Shares an account project with the Nextcloud users of linked members, like Cospend's web
+     * interface does after creating or editing such a member: the link alone doesn't make the project
+     * show up for them. Skips users that already have access. [info] saves fetching the project
+     * again. Returns false if a share couldn't be created for another reason than Cospend refusing it
+     * (e.g. no connection), so it can be tried again.
+     */
+    private suspend fun shareWithUsers(access: ProjectAccess, userIds: Collection<String>, info: ProjectInfoDto? = null): Boolean {
+        if (access !is AccountProject) return true
+        val wanted = userIds.filterTo(LinkedHashSet()) { it.isNotBlank() }
+        if (wanted.isEmpty()) return true
+        val project = info ?: api.getProject(access)
+        if (project.myAccessLevel < CospendApi.ACCESS_PARTICIPANT) return true
+        val shared = project.shares.filter { it.type == ShareDto.TYPE_USER }.mapNotNullTo(HashSet()) { it.userId }
+        var complete = true
+        for (userId in wanted) {
+            if (userId == project.ownerId || userId in shared) continue
+            try {
+                api.createUserShare(access, userId)
+            } catch (e: CospendException) {
+                // Rejected: e.g. the account's own user (with access through a group) or a deleted user.
+                // The member is saved either way; access can still be given in Cospend's web interface.
+                if (e.kind != CospendException.Kind.Rejected) complete = false
+            }
+        }
+        return complete
+    }
+
+    /**
+     * Once per account project: shares it with the users of its active linked members, for members
+     * that earlier versions linked without sharing the project.
+     */
+    private suspend fun checkShares(projectId: Long, access: ProjectAccess, info: ProjectInfoDto) {
+        if (access !is AccountProject) return
+        val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return
+        if (project.shares_checked != 0L) return
+        val userIds = info.members.filter { it.activated }.mapNotNull { it.userId }
+        if (shareWithUsers(access, userIds, info)) db.projectQueries.markSharesChecked(projectId)
     }
 
     private fun remoteMemberId(memberId: Long): Long =
@@ -526,6 +569,7 @@ class ProjectRepository(
             db.projectQueries.updateSynced(bills.timestamp, clock(), projectId)
             changes
         }
+        fullInfo?.let { checkShares(projectId, access, it) }
         val result = SyncResult(
             projectName = info?.name ?: project.name,
             currencyName = info?.currencyName ?: project.currency_name,
@@ -557,14 +601,23 @@ class ProjectRepository(
     }
 
     /**
-     * Creates a project in the [account] and joins it. With [ownMember], the account's user is added
-     * as a member with that name right away. Returns the local project id.
+     * Creates a project in the [account] and joins it. With [ownUserId], the account's Nextcloud user
+     * is added as a member right away, named with its display name like in Cospend's web interface.
+     * Returns the local project id.
      */
-    suspend fun createProject(account: NextcloudAccount, name: String, ownMember: MemberPayload? = null): Long =
+    suspend fun createProject(account: NextcloudAccount, name: String, ownUserId: String? = null): Long =
         withContext(ioDispatcher) {
             val info = api.createProject(account, projectIdFor(name), name.trim())
             val access = AccountProject(account, info.id)
-            ownMember?.let { api.createMember(access, it) }
+            if (ownUserId != null) {
+                val displayName = try {
+                    api.currentUser(account).displayName
+                } catch (e: CospendException) {
+                    null
+                }
+                val memberName = displayName?.trim()?.takeIf { it.isNotEmpty() } ?: ownUserId
+                api.createMember(access, MemberPayload(name = memberName, weight = 1.0, userId = ownUserId))
+            }
             join(access)
         }
 
