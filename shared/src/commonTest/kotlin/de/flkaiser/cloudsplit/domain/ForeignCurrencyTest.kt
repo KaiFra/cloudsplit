@@ -40,4 +40,41 @@ class ForeignCurrencyTest {
         assertNull(foreignAmountOf("Dinner (42.00 USD) for Bob", 38.64, currencies))
         assertNull(foreignAmountOf("Dinner", 38.64, currencies))
     }
+
+    @Test
+    fun currencyNamesWithRegexCharacters() {
+        val dollar = Currency("US$", 0.9)
+        val all = currencies + dollar
+        assertEquals("Taxi (10.00 US$)", withForeignAmount("Taxi", ForeignAmount(10.0, dollar), all))
+        assertEquals("Taxi", withoutForeignAmounts("Taxi (10.00 US$)", all))
+        assertEquals(ForeignAmount(10.0, dollar), foreignAmountOf("Taxi (10.00 US$)", 9.0, all))
+        // "US$" must not match "USD" or the other way round.
+        assertNull(foreignAmountOf("Taxi (10.00 USX)", 9.0, all))
+    }
+
+    @Test
+    fun removesSeveralNotes() {
+        assertEquals("Dinner", withoutForeignAmounts("Dinner (1.00 USD) (2.00 CHF)", currencies))
+        assertEquals("Dinner (12.00 CHF)", withForeignAmount("Dinner (1.00 USD) (2.00 CHF)", ForeignAmount(12.0, chf), currencies))
+    }
+
+    @Test
+    fun toleratesCentRoundingOfTheConvertedAmount() {
+        assertEquals(ForeignAmount(42.0, usd), foreignAmountOf("Dinner (42.00 USD)", 38.643, currencies))
+        assertNull(foreignAmountOf("Dinner (42.00 USD)", 38.66, currencies))
+    }
+
+    @Test
+    fun withoutCurrenciesNothingIsForeign() {
+        assertNull(foreignAmountOf("Dinner (42.00 USD)", 38.64, emptyList()))
+        assertEquals("Dinner (42.00 USD)", withoutForeignAmounts("Dinner (42.00 USD)", emptyList()))
+    }
+
+    @Test
+    fun notesShowTwoDecimals() {
+        assertEquals("(0.50 USD)", ForeignAmount(0.5, usd).note)
+        assertEquals("(1234.00 CHF)", ForeignAmount(1234.0, chf).note)
+        assertEquals("(-5.00 USD)", ForeignAmount(-5.0, usd).note)
+        assertEquals(-4.6, ForeignAmount(-5.0, usd).converted)
+    }
 }

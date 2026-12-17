@@ -596,6 +596,19 @@ class ProjectRepositoryTest {
     }
 
     @Test
+    fun removeMemberDeletesItOnTheServerAndSyncs() = runTest {
+        val id = repository.join(link)
+        writes.clear()
+        requestedUrls.clear()
+
+        repository.removeMember(id, members(id).getValue("Carol"))
+
+        assertEquals(listOf("DELETE members/3"), writes)
+        // Synced right after, so a member the server only deactivated shows up as such.
+        assertTrue(requestedUrls.any { it.endsWith("/secret") }, requestedUrls.toString())
+    }
+
+    @Test
     fun membersCanBeLinkedWithNextcloudUsers() = runTest {
         val id = repository.join(link)
         writes.clear()

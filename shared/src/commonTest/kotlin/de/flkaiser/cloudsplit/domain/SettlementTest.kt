@@ -3,6 +3,7 @@ package de.flkaiser.cloudsplit.domain
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.random.Random
 
 class SettlementTest {
 
@@ -50,5 +51,42 @@ class SettlementTest {
             result[t.toMemberId] = result.getValue(t.toMemberId) - t.amountCents
         }
         assertTrue(result.values.all { it == 0L }, "unsettled: $result")
+    }
+
+    @Test
+    fun tiesAreBrokenByMemberId() {
+        val expected = listOf(Transfer(3, 1, 1000), Transfer(3, 2, 1000))
+        assertEquals(expected, Settlement.optimal(mapOf(1L to 1000L, 2L to 1000L, 3L to -2000L)))
+        assertEquals(expected, Settlement.optimal(mapOf(3L to -2000L, 2L to 1000L, 1L to 1000L)))
+    }
+
+    @Test
+    fun centeredSettlementSkipsSettledMembers() {
+        val balances = mapOf(1L to 0L, 2L to 1500L, 3L to -500L, 4L to -1000L)
+        val transfers = Settlement.centeredOn(4, balances)
+        assertEquals(listOf(Transfer(4, 2, 1500), Transfer(3, 4, 500)), transfers)
+        assertSettles(balances, transfers)
+        assertTrue(Settlement.centeredOn(1, mapOf(1L to 0L, 2L to 0L)).isEmpty())
+    }
+
+    @Test
+    fun randomProjectsAlwaysSettleWithFewTransfers() {
+        val random = Random(42)
+        repeat(200) {
+            val memberCount = random.nextInt(2, 9)
+            val weights = (1L..memberCount).associateWith { listOf(0.5, 1.0, 1.0, 2.0, 3.0).random(random) }
+            val bills = List(random.nextInt(1, 15)) {
+                val owers = weights.keys.filter { random.nextBoolean() }.ifEmpty { listOf(weights.keys.first()) }
+                BillShare(weights.keys.random(random), random.nextInt(1, 100_000) / 100.0, owers)
+            }
+            val balances = Balances.compute(weights, bills)
+            val transfers = Settlement.optimal(balances)
+
+            assertSettles(balances, transfers)
+            assertTrue(transfers.all { it.amountCents > 0 }, "$transfers")
+            // Nobody pays and receives, and each transfer settles at least one member.
+            assertTrue(transfers.map { it.fromMemberId }.toSet().none { it in transfers.map { t -> t.toMemberId } }, "$transfers")
+            assertTrue(transfers.size <= maxOf(0, balances.values.count { it != 0L } - 1), "$balances -> $transfers")
+        }
     }
 }

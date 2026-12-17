@@ -14,7 +14,7 @@ object Settlement {
 
     /**
      * Greedy settlement with few transfers: repeatedly lets the biggest debtor pay
-     * the biggest creditor. Same strategy as Cospend and the legacy app.
+     * the biggest creditor. Same strategy as Cospend.
      */
     fun optimal(balances: Map<Long, Long>): List<Transfer> {
         // Ties are broken by member id so results are deterministic.

@@ -67,4 +67,48 @@ class StatisticsTest {
         assertEquals(0, stats.totalCents)
         assertEquals(emptyList(), stats.months)
     }
+
+    @Test
+    fun noBillsGiveEmptyStatistics() {
+        val stats = StatisticsCalculator.compute(mapOf(1L to 1.0, 2L to 1.0), emptyList(), monthOf)
+        assertEquals(0, stats.totalCents)
+        assertEquals(0, stats.billCount)
+        assertEquals(listOf(MemberStat(1, 0, 0), MemberStat(2, 0, 0)).toSet(), stats.members.toSet())
+        assertEquals(emptyList(), stats.categories)
+        assertEquals(emptyList(), stats.months)
+    }
+
+    @Test
+    fun categoryZeroAndNullAreBothWithoutCategory() {
+        val stats = StatisticsCalculator.compute(
+            mapOf(1L to 1.0),
+            listOf(StatsBill(1, 10.0, listOf(1), null, nov), StatsBill(1, 5.0, listOf(1), 0, nov)),
+            monthOf,
+        )
+        assertEquals(listOf(CategoryStat(null, 1500)), stats.categories)
+    }
+
+    @Test
+    fun monthsComeFromTheGivenFunction() {
+        val stats = StatisticsCalculator.compute(
+            mapOf(1L to 1.0),
+            listOf(StatsBill(1, 10.0, listOf(1), null, 1), StatsBill(1, 5.0, listOf(1), null, 2), StatsBill(1, 1.0, listOf(1), null, 3)),
+            { if (it == 2L) 202602 else 202601 },
+        )
+        assertEquals(listOf(MonthStat(202602, 500), MonthStat(202601, 1100)), stats.months)
+    }
+
+    @Test
+    fun roundedPartsAddUpToTheTotal() {
+        val stats = StatisticsCalculator.compute(
+            mapOf(1L to 1.0, 2L to 1.0, 3L to 1.0),
+            (1..9).map { StatsBill((it % 3 + 1).toLong(), 3.33 * it, listOf(1, 2, 3), (it % 4).toLong(), nov + it * 2_700_000L) },
+            monthOf,
+        )
+        assertEquals(stats.totalCents, stats.members.sumOf { it.spentCents })
+        assertEquals(stats.totalCents, stats.members.sumOf { it.paidCents })
+        assertEquals(stats.totalCents, stats.categories.sumOf { it.totalCents })
+        assertEquals(stats.totalCents, stats.months.sumOf { it.totalCents })
+        assertEquals(stats.months.sortedByDescending { it.month }, stats.months)
+    }
 }

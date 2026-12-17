@@ -91,4 +91,39 @@ class BillFilterTest {
         assertEquals(listOf(3L), ids(BillFilter(query = "train", payerIds = setOf(2), from = 250)))
         assertEquals(emptyList(), ids(BillFilter(query = "train", payerIds = setOf(1))))
     }
+
+    @Test
+    fun blankQueryDoesNotFilter() {
+        assertTrue(BillFilter(query = "  \t ").isEmpty)
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids(BillFilter(query = "  ")))
+    }
+
+    @Test
+    fun queryMatchesPaymentModeAndPartsOfWords() {
+        assertEquals(listOf(2L), ids(BillFilter(query = "card")))
+        assertEquals(listOf(3L), ids(BillFilter(query = "chamo")))
+        assertEquals(emptyList(), ids(BillFilter(query = "bus")))
+    }
+
+    @Test
+    fun noPaymentModeStandsForBillsWithout() {
+        assertEquals(listOf(1L, 3L, 4L), ids(BillFilter(paymentModeIds = setOf(BillFilter.NO_PAYMENT_MODE))))
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids(BillFilter(paymentModeIds = setOf(BillFilter.NO_PAYMENT_MODE, 7))))
+    }
+
+    @Test
+    fun dateBoundsAreInclusiveAndExclusive() {
+        assertEquals(listOf(2L), ids(BillFilter(from = 200, until = 300)))
+        assertEquals(emptyList(), ids(BillFilter(from = 300, until = 300)))
+        assertEquals(listOf(4L), ids(BillFilter(from = 301)))
+        assertEquals(listOf(1L), ids(BillFilter(until = 101)))
+    }
+
+    @Test
+    fun everyCriterionMakesTheFilterNonEmpty() {
+        listOf(
+            BillFilter(query = "x"), BillFilter(payerIds = setOf(1)), BillFilter(categoryIds = setOf(1)),
+            BillFilter(paymentModeIds = setOf(1)), BillFilter(repeatingOnly = true), BillFilter(from = 0), BillFilter(until = 0),
+        ).forEach { assertTrue(!it.isEmpty, "$it") }
+    }
 }
