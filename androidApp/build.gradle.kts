@@ -12,8 +12,8 @@ android {
         applicationId = "de.flkaiser.cloudsplit"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 6
-        versionName = "1.0.0"
+        versionCode = 7
+        versionName = "1.0.1"
         ndk {
             abiFilters += "arm64-v8a"
         }
