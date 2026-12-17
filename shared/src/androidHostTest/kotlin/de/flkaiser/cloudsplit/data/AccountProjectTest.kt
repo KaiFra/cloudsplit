@@ -179,7 +179,9 @@ class AccountProjectTest {
     @Test
     fun shareLinkProjectsAreNotShared() = runTest {
         val id = repository.join(ProjectLink("https://cloud.example.com", "abcd1234", ""))
-        repository.addMember(id, MemberDraft("Dave", 1.0, userId = "dave"))
+        // The share link's server answers everything with the project here, which is fine for an edit.
+        repository.editMember(id, members(id).getValue("Alice"), MemberDraft("Alice", 1.0, userId = "alice"))
+        assertTrue(shareRequests.none { it.contains("user-share") }, shareRequests.toString())
         assertTrue(transport.requests.isEmpty())
     }
 
