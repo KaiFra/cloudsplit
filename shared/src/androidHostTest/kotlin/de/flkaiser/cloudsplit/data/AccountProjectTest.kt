@@ -164,20 +164,7 @@ class AccountProjectTest {
     }
 
     @Test
-    fun membersWithoutAccessAreSharedOnceOnSync() = runTest {
-        projectInfo = Fixtures.projectInfo()
-        val id = repository.join(AccountProject(account, "trip"))
-        transport.requests.clear()
-
-        repository.refresh(id)
-        repository.refresh(id)
-
-        val shares = transport.requests.filter { it.path.endsWith("/user-share") }
-        assertEquals(listOf("""{"userId":"bob","accessLevel":2,"manuallyAdded":false}"""), shares.map { it.jsonBody })
-    }
-
-    @Test
-    fun refusedSharesDontStopTheSync() = runTest {
+    fun refusedSharesAreReported() = runTest {
         projectInfo = Fixtures.projectInfo().replace("\"userid\":\"bob\"", "\"userid\":\"nobody\"")
         val id = repository.join(AccountProject(account, "trip"))
         transport.requests.clear()
@@ -186,16 +173,13 @@ class AccountProjectTest {
         val e = assertFailsWith<CospendException> { repository.addMember(id, MemberDraft("Dave", 1.0, userId = "nobody")) }
         assertEquals(CospendException.Kind.Rejected, e.kind)
         assertTrue(e.message!!.contains("nobody"), e.message)
-        repository.refresh(id)
-
-        // Cospend refused, so the check on sync counts as done and isn't repeated.
-        assertEquals(2, transport.requests.count { it.path.endsWith("/user-share") })
+        assertEquals(1, transport.requests.count { it.path.endsWith("/user-share") })
     }
 
     @Test
     fun shareLinkProjectsAreNotShared() = runTest {
         val id = repository.join(ProjectLink("https://cloud.example.com", "abcd1234", ""))
-        repository.refresh(id)
+        repository.addMember(id, MemberDraft("Dave", 1.0, userId = "dave"))
         assertTrue(transport.requests.isEmpty())
     }
 
@@ -245,14 +229,13 @@ class MigrationTest {
         CloudsplitDatabase.Schema.migrate(driver, 1, CloudsplitDatabase.Schema.version)
         val db = CloudsplitDatabase(driver)
 
-        assertEquals(5, CloudsplitDatabase.Schema.version)
+        assertEquals(4, CloudsplitDatabase.Schema.version)
         val project = db.projectQueries.selectById(1).executeAsOne()
         assertEquals("abcd1234", project.token)
         assertEquals("pw", project.password)
         assertEquals(1700000100, project.bills_last_changed)
         assertEquals(1234, project.last_synced_at)
         assertNull(project.account_name)
-        assertEquals(0L, project.shares_checked)
         val member = db.memberQueries.selectByProject(1).executeAsList().single()
         assertEquals("Alice", member.name)
         assertEquals("#ff0000", member.color)

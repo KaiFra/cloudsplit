@@ -444,18 +444,14 @@ class ProjectRepository(
     /**
      * Shares an account project with the Nextcloud users of linked members, like Cospend's web
      * interface does after creating or editing such a member: the link alone doesn't make the project
-     * show up for them. Skips users that already have access. [info] saves fetching the project
-     * again. Returns the first failure, or null if every user has access now.
+     * show up for them. Skips users that already have access. Returns the first failure, or null if
+     * every user has access now.
      */
-    private suspend fun shareWithUsers(
-        access: ProjectAccess,
-        userIds: Collection<String>,
-        info: ProjectInfoDto? = null,
-    ): CospendException? {
+    private suspend fun shareWithUsers(access: ProjectAccess, userIds: Collection<String>): CospendException? {
         if (access !is AccountProject) return null
         val wanted = userIds.filterTo(LinkedHashSet()) { it.isNotBlank() }
         if (wanted.isEmpty()) return null
-        val project = info ?: api.getProject(access)
+        val project = api.getProject(access)
         if (project.myAccessLevel < CospendApi.ACCESS_PARTICIPANT) return null
         val shared = project.shares.filter { it.type == ShareDto.TYPE_USER }.mapNotNullTo(HashSet()) { it.userId }
         var failure: CospendException? = null
@@ -471,23 +467,6 @@ class ProjectRepository(
             }
         }
         return failure
-    }
-
-    /**
-     * Once per account project: shares it with the users of its active linked members, for members
-     * that earlier versions linked without sharing the project.
-     */
-    private suspend fun checkShares(projectId: Long, access: ProjectAccess, info: ProjectInfoDto) {
-        if (access !is AccountProject) return
-        val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return
-        if (project.shares_checked != 0L) return
-        val userIds = info.members.filter { it.activated }.mapNotNull { it.userId }
-        val failure = shareWithUsers(access, userIds, info)
-        // Cospend refusing (e.g. the own user with access through a group, or a deleted user) won't
-        // change by trying again; anything else, like no connection, is tried with the next sync.
-        if (failure == null || failure.kind == CospendException.Kind.Rejected) {
-            db.projectQueries.markSharesChecked(projectId)
-        }
     }
 
     private fun remoteMemberId(memberId: Long): Long =
@@ -584,7 +563,6 @@ class ProjectRepository(
             db.projectQueries.updateSynced(bills.timestamp, clock(), projectId)
             changes
         }
-        fullInfo?.let { checkShares(projectId, access, it) }
         val result = SyncResult(
             projectName = info?.name ?: project.name,
             currencyName = info?.currencyName ?: project.currency_name,

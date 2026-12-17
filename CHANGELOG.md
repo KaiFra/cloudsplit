@@ -10,7 +10,7 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ### Fixed
 
-- Projects now show up for the Nextcloud users you add as members. Linking a member with a Nextcloud user didn't give that user access to the project, so it was only visible to you. Cloudsplit now shares the project with them (as participant), like Cospend's web interface does. Projects created earlier are fixed once on their next sync
+- Projects now show up for the Nextcloud users you add as members. Linking a member with a Nextcloud user didn't give that user access to the project, so it was only visible to you. Cloudsplit now shares the project with them (as participant) when you add or edit such a member, like Cospend's web interface does. If that fails, you see why
 - When you create a project and add yourself, your member gets your Nextcloud display name instead of your user ID
 
 ## [1.0.0] - 2026-12-13
