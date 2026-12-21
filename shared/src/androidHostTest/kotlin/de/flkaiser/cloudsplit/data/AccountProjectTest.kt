@@ -2,6 +2,7 @@ package de.flkaiser.cloudsplit.data
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import de.flkaiser.cloudsplit.api.CospendApi
+import de.flkaiser.cloudsplit.api.CospendException
 import de.flkaiser.cloudsplit.api.FakeAccountTransport
 import de.flkaiser.cloudsplit.api.Fixtures
 import de.flkaiser.cloudsplit.api.RawResponse
@@ -34,15 +35,24 @@ class AccountProjectTest {
         .replace("\"name\":\"Trip\"", "\"name\":\"Old flat\"")
         .replace("\"archived_ts\":null", "\"archived_ts\":1690000000")
 
+    /** Project info the account gets; Bob, the linked member, already has access. */
+    private var projectInfo = Fixtures.projectInfo(shares = BOB_SHARE)
+
     private val transport = FakeAccountTransport { request ->
         val body = when {
+            request.method != HttpMethod.Get && request.path.endsWith("/user-share") && request.jsonBody!!.contains("\"nobody\"") ->
+                return@FakeAccountTransport RawResponse(400, Fixtures.ocs("""{"message":"No such user"}""").encodeToByteArray())
+            request.method == HttpMethod.Post && request.path.endsWith("/members") ->
+                Fixtures.ocs("""{"id":4,"name":"Dave","weight":1,"activated":true,"color":null,"userid":null}""")
+            request.method == HttpMethod.Post && request.path.endsWith("/api/v1/projects") -> Fixtures.ocs(projectJson)
             request.method != HttpMethod.Get -> Fixtures.ocs("100")
+            request.path.endsWith("/cloud/user") -> Fixtures.ocs("""{"id":"kai","display-name":"Kai Fra"}""")
             request.path.endsWith("/api/v1/projects") -> Fixtures.ocs("[$archivedJson,$projectJson]")
             request.path.endsWith("/bills") -> Fixtures.bills(
                 1700000100, listOf(10),
                 Fixtures.bill(10, 30.0, payer = 2, owers = listOf(1, 2), what = "Pizza"),
             )
-            else -> Fixtures.projectInfo()
+            else -> projectInfo
         }
         RawResponse(200, body.encodeToByteArray())
     }
@@ -139,11 +149,61 @@ class AccountProjectTest {
     }
 
     @Test
+    fun linkedMembersGetAccessToTheProject() = runTest {
+        val id = repository.join(AccountProject(account, "trip"))
+        transport.requests.clear()
+
+        repository.addMember(id, MemberDraft("Dave", 1.0, userId = "dave"))
+        // Bob has access already, Kai owns the project.
+        repository.editMember(id, members(id).getValue("Bob"), MemberDraft("Bob", 1.0, userId = "bob"))
+        repository.addMember(id, MemberDraft("Kai", 1.0, userId = "kai"))
+
+        val shares = transport.requests.filter { it.path.endsWith("/user-share") }
+        assertEquals(listOf("/ocs/v2.php/apps/cospend/api/v1/projects/trip/user-share"), shares.map { it.path }.distinct())
+        assertEquals(listOf("""{"userId":"dave","accessLevel":2,"manuallyAdded":false}"""), shares.map { it.jsonBody })
+    }
+
+    @Test
+    fun refusedSharesAreReported() = runTest {
+        projectInfo = Fixtures.projectInfo().replace("\"userid\":\"bob\"", "\"userid\":\"nobody\"")
+        val id = repository.join(AccountProject(account, "trip"))
+        transport.requests.clear()
+
+        // The member is saved, but the failed share is reported.
+        val e = assertFailsWith<CospendException> { repository.addMember(id, MemberDraft("Dave", 1.0, userId = "nobody")) }
+        assertEquals(CospendException.Kind.Rejected, e.kind)
+        assertTrue(e.message!!.contains("nobody"), e.message)
+        assertEquals(1, transport.requests.count { it.path.endsWith("/user-share") })
+    }
+
+    @Test
+    fun shareLinkProjectsAreNotShared() = runTest {
+        val id = repository.join(ProjectLink("https://cloud.example.com", "abcd1234", ""))
+        // The share link's server answers everything with the project here, which is fine for an edit.
+        repository.editMember(id, members(id).getValue("Alice"), MemberDraft("Alice", 1.0, userId = "alice"))
+        assertTrue(shareRequests.none { it.contains("user-share") }, shareRequests.toString())
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
+    fun ownMemberOfANewProjectGetsTheDisplayName() = runTest {
+        repository.createProject(account, "Trip", ownUserId = "kai")
+
+        val member = transport.requests.single { it.method == HttpMethod.Post && it.path.endsWith("/members") }
+        assertEquals("""{"name":"Kai Fra","weight":1.0,"active":1,"userId":"kai"}""", member.jsonBody)
+    }
+
+    private suspend fun members(projectId: Long) =
+        repository.observeMembers(projectId).first().associate { it.name to it.id }
+
+    @Test
     fun billsCarryThePayersNextcloudUser() = runTest {
         val id = repository.join(AccountProject(account, "trip"))
         assertEquals(listOf("bob"), repository.observeBills(id).first().map { it.payerUserId })
     }
 }
+
+private const val BOB_SHARE = """[{"id":1,"type":"u","userid":"bob","name":"Bob","accesslevel":2,"manually_added":false}]"""
 
 /** Databases from earlier installs keep their data after the upgrade. */
 class MigrationTest {

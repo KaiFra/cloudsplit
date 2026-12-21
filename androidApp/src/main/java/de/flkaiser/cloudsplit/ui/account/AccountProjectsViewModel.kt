@@ -3,7 +3,6 @@ package de.flkaiser.cloudsplit.ui.account
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.flkaiser.cloudsplit.api.CospendException
-import de.flkaiser.cloudsplit.api.MemberPayload
 import de.flkaiser.cloudsplit.api.NextcloudLogin
 import de.flkaiser.cloudsplit.data.AlreadyJoinedException
 import de.flkaiser.cloudsplit.data.DiscoveredProject
@@ -120,8 +119,7 @@ class AccountProjectsViewModel(
         _state.update { it.copy(creating = true) }
         viewModelScope.launch {
             try {
-                val me = if (addMe) MemberPayload(name = account.userId, weight = 1.0, userId = account.userId) else null
-                val projectId = repository.createProject(account.account, name, me)
+                val projectId = repository.createProject(account.account, name, ownUserId = account.userId.takeIf { addMe })
                 _state.update { it.copy(creating = false, createdProjectId = projectId) }
             } catch (e: CancellationException) {
                 throw e

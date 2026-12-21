@@ -8,6 +8,13 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-17
+
+### Fixed
+
+- Projects now show up for the Nextcloud users you add as members. Linking a member with a Nextcloud user didn't give that user access to the project, so it was only visible to you. Cloudsplit now shares the project with them (as participant) when you add or edit such a member, like Cospend's web interface does. If that fails, you see why
+- When you create a project and add yourself, your member gets your Nextcloud display name instead of your user ID
+
 ## [1.0.0] - 2026-12-13
 
 ### Added
@@ -115,7 +122,8 @@ First preview of the rewrite. Cloudsplit is a ground-up rewrite of MoneyBuster w
 - Renamed the app from MoneyBuster to Cloudsplit, app id `de.flkaiser.cloudsplit`
 - IHateMoney and local-only projects from MoneyBuster are no longer supported
 
-[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/KaiFra/cloudsplit/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/KaiFra/cloudsplit/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v1.0.0
 [0.5.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/KaiFra/cloudsplit/releases/tag/v0.4.0

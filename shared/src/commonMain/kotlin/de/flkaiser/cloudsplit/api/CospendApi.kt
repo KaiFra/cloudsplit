@@ -161,6 +161,23 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
     }
 
     /**
+     * Gives the Nextcloud user [userId] access to the project, so it shows up in their Cospend.
+     * Linking a member with the user doesn't do that by itself; Cospend's web interface sends this
+     * right after creating or editing such a member, with participant access. Needs participant
+     * access. Cospend rejects users that already have a share, the owner and the caller.
+     */
+    suspend fun createUserShare(access: AccountProject, userId: String, accessLevel: Int = ACCESS_PARTICIPANT) {
+        val body = json.encodeToString(UserSharePayload.serializer(), UserSharePayload(userId, accessLevel, manuallyAdded = false))
+        send(HttpMethod.Post, access, listOf("user-share"), JsonElement.serializer(), body = body)
+    }
+
+    /** The account's Nextcloud user, with its display name. */
+    suspend fun currentUser(account: NextcloudAccount): CurrentUserDto {
+        val response = accountRequest(account, HttpMethod.Get, CURRENT_USER, emptyList(), null)
+        return parse(response, CurrentUserDto.serializer())
+    }
+
+    /**
      * Creates a project owned by the [account] and returns it. Cospend takes the next free ID if
      * [id] is taken, so use the returned one.
      */
@@ -300,6 +317,10 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         private const val NO_PASSWORD = "no-pass"
         private val OCS_API = listOf("ocs", "v2.php", "apps", "cospend", "api", "v1")
         private val AUTOCOMPLETE = listOf("ocs", "v2.php", "core", "autocomplete", "get")
+        private val CURRENT_USER = listOf("ocs", "v2.php", "cloud", "user")
+
+        /** Access level that may add bills; what Cospend gives linked members. */
+        const val ACCESS_PARTICIPANT = 2
         private val OCS_HEADERS = mapOf("OCS-APIRequest" to "true", HttpHeaders.Accept to "application/json")
 
         internal val json = Json {
