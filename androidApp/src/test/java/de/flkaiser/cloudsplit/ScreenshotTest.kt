@@ -124,6 +124,71 @@ class ScreenshotTest {
     @Test
     fun billsDark() = capture("8_bills_dark", dark = true) { Project(tab = 0) }
 
+    private val allExtras = de.flkaiser.cloudsplit.ui.extras.Extra.entries.toSet()
+
+    @Test
+    fun tmpProjects() = capture("t1_projects") {
+        ProjectsContent(
+            projects = listOf(
+                ProjectSummary(1, PROJECT.name, CURRENCY, null, 4, 11, Sample.namedSettlement, own = de.flkaiser.cloudsplit.data.OwnBalance(1, "Anna", 59313)),
+                ProjectSummary(2, "Flat share", CURRENCY, null, 3, 86, emptyList(), own = de.flkaiser.cloudsplit.data.OwnBalance(1, "Anna", -2350)),
+                ProjectSummary(3, "Birthday gift", CURRENCY, null, 6, 4, emptyList(), own = de.flkaiser.cloudsplit.data.OwnBalance(1, "Anna", 0)),
+                ProjectSummary(4, "Old", CURRENCY, null, 6, 4, emptyList(), archived = true),
+            ),
+            onJoinProject = {}, onOpenProject = {}, onSettings = {}, onAbout = {}, showOwnBalance = true,
+        )
+    }
+
+    @Composable
+    private fun Tmp(tab: Int, period: de.flkaiser.cloudsplit.ui.project.StatsPeriod = de.flkaiser.cloudsplit.ui.project.StatsPeriod.All) = ProjectContent(
+        project = PROJECT.copy(canAdminister = true, ownMemberId = if (tab == 1) null else 1),
+        bills = Sample.billItems, balances = Sample.balances,
+        statistics = Sample.statistics.copy(days = Sample.bills.reversed().map {
+            val d = java.time.Instant.ofEpochSecond(it.timestamp).atZone(ZoneOffset.UTC)
+            de.flkaiser.cloudsplit.domain.DayStat(de.flkaiser.cloudsplit.domain.CivilDate(d.year, d.monthValue, d.dayOfMonth), (it.amount * 100).toLong())
+        }),
+        refreshing = false, selectedTab = tab, onSelectTab = {}, snackbarHostState = remember { SnackbarHostState() },
+        onBack = {}, onRefresh = {}, onAddBill = {}, onOpenBill = {}, onSettle = {}, onShare = {}, onLeave = {},
+        extras = allExtras, statsPeriod = period,
+    )
+
+    @Test
+    fun tmpStats() = capture("t2_stats") { Tmp(2, de.flkaiser.cloudsplit.ui.project.StatsPeriod.Custom(1770422400L, 1770854400L)) }
+
+    @Test
+    fun tmpStatsDark() = capture("t3_stats_dark", dark = true) { Tmp(2) }
+
+    @Test
+    fun tmpBalances() = capture("t4_balances") { Tmp(1) }
+
+    @Test
+    fun tmpManage() = capture("t5_manage") {
+        Box {
+            Tmp(0)
+            de.flkaiser.cloudsplit.ui.project.ManageProjectSheet(PROJECT.copy(canAdminister = true), {}, {}, {}, {})
+        }
+    }
+
+    @Test
+    fun tmpSheet() = capture("t6_extras") {
+        Box {
+            Tmp(0)
+            de.flkaiser.cloudsplit.ui.extras.ExtrasSheet(R.string.extras_title, de.flkaiser.cloudsplit.ui.extras.Extra.entries, setOf(de.flkaiser.cloudsplit.ui.extras.Extra.OwnBalance), { _, _ -> }, {})
+        }
+    }
+
+    @Test
+    fun tmpNewBill() = capture("t7_new_bill") {
+        EditBillContent(
+            state = EditBillUiState(
+                isNew = true,
+                data = BillEditorData(CURRENCY, PROJECT.serverUrl, null, Sample.members.map { MemberOption(it.id, it.name, it.color, 1.0, true) }, emptyList(), defaultPayerId = 1),
+                form = BillForm(payerId = 1, owerIds = setOf(1, 2, 3, 4), timestamp = 1770422400L),
+            ),
+            onClose = {}, onDelete = {}, onSave = {}, onChange = {}, onToggleOwer = {}, onToggleAll = {},
+        )
+    }
+
     private fun capture(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
         compose.setContent {
             CloudsplitTheme(darkTheme = dark, dynamicColor = false) {
