@@ -193,6 +193,23 @@ class AccountProjectTest {
         assertEquals("""{"name":"Kai Fra","weight":1.0,"active":1,"userId":"kai"}""", member.jsonBody)
     }
 
+    @Test
+    fun ownMemberIsTheOneLinkedWithTheAccountsUser() = runTest {
+        val id = repository.join(AccountProject(account, "trip"))
+        assertNull(repository.observeProjects().first().single().own)
+
+        repository.detectOwnMembers { "somebody" }
+        assertNull(repository.observeProjects().first().single().own)
+        repository.detectOwnMembers { name -> "bob".takeIf { name == account.name } }
+        // Bob paid 30 for Alice and himself.
+        assertEquals(OwnBalance(members(id).getValue("Bob"), "Bob", 1500), repository.observeProjects().first().single().own)
+
+        // A choice isn't overwritten.
+        repository.setOwnMember(id, members(id).getValue("Alice"))
+        repository.detectOwnMembers { "bob" }
+        assertEquals("Alice", repository.observeProjects().first().single().own!!.name)
+    }
+
     private suspend fun members(projectId: Long) =
         repository.observeMembers(projectId).first().associate { it.name to it.id }
 
@@ -231,13 +248,16 @@ class MigrationTest {
         CloudsplitDatabase.Schema.migrate(driver, 1, CloudsplitDatabase.Schema.version)
         val db = CloudsplitDatabase(driver)
 
-        assertEquals(4, CloudsplitDatabase.Schema.version)
+        assertEquals(5, CloudsplitDatabase.Schema.version)
         val project = db.projectQueries.selectById(1).executeAsOne()
         assertEquals("abcd1234", project.token)
         assertEquals("pw", project.password)
         assertEquals(1700000100, project.bills_last_changed)
         assertEquals(1234, project.last_synced_at)
         assertNull(project.account_name)
+        assertEquals(false, project.archived)
+        assertEquals(false, project.archived_here)
+        assertNull(project.own_member_id)
         val member = db.memberQueries.selectByProject(1).executeAsList().single()
         assertEquals("Alice", member.name)
         assertEquals("#ff0000", member.color)

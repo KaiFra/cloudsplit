@@ -57,6 +57,18 @@ class StatisticsTest {
     }
 
     @Test
+    fun spendingPerDay() {
+        val bills = listOf(
+            StatsBill(1, 10.0, listOf(1), null, dec),
+            StatsBill(1, 5.0, listOf(1), null, nov),
+            StatsBill(1, 2.5, listOf(1), null, dec + 60),
+            StatsBill(9, 99.0, listOf(1), null, nov), // unknown payer
+        )
+        val days = StatisticsCalculator.perDay(mapOf(1L to 1.0), bills) { CivilDate.fromEpochDay(it / 86_400) }
+        assertEquals(listOf(DayStat(CivilDate(2025, 11, 15), 500), DayStat(CivilDate(2025, 12, 15), 1250)), days)
+    }
+
+    @Test
     fun skipsBillsOfUnknownMembers() {
         val stats = StatisticsCalculator.compute(
             mapOf(1L to 1.0),

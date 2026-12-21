@@ -18,6 +18,7 @@ import de.flkaiser.cloudsplit.domain.BillRepeat
 import de.flkaiser.cloudsplit.domain.BillShare
 import de.flkaiser.cloudsplit.domain.CivilDate
 import de.flkaiser.cloudsplit.domain.Currency
+import de.flkaiser.cloudsplit.domain.DayStat
 import de.flkaiser.cloudsplit.domain.MonthStat
 import de.flkaiser.cloudsplit.domain.RepeatFrequency
 import de.flkaiser.cloudsplit.domain.Settlement
@@ -47,7 +48,14 @@ data class ProjectSummary(
     val billCount: Long,
     /** Payments that settle the project; empty when everyone is even. */
     val settlement: List<NamedTransfer>,
+    /** On the server or just on this device. */
+    val archived: Boolean = false,
+    /** Null until the user chose which member they are. */
+    val own: OwnBalance? = null,
 )
+
+/** Balance of the member the user is; positive is owed money. */
+data class OwnBalance(val memberId: Long, val name: String, val balanceCents: Long)
 
 data class NamedTransfer(val fromName: String, val toName: String, val amountCents: Long)
 
@@ -65,7 +73,20 @@ data class ProjectDetails(
     val shareLink: ProjectLink?,
     /** Maintainers and admins can add, change and remove members. */
     val canManageMembers: Boolean = false,
-)
+    /** Admins can rename, archive and delete the project for everyone. */
+    val canAdminister: Boolean = false,
+    /** Archived for everyone. */
+    val archivedOnServer: Boolean = false,
+    /** Archived on this device only. */
+    val archivedHere: Boolean = false,
+    /** Member the user said they are, null if not chosen. */
+    val ownMemberId: Long? = null,
+) {
+    val archived: Boolean get() = archivedOnServer || archivedHere
+
+    /** Only an admin can take a project out of the server's archive. */
+    val canChangeArchived: Boolean get() = canAdminister || !archivedOnServer
+}
 
 data class MemberStatistics(
     val memberId: Long,
@@ -87,6 +108,8 @@ data class ProjectStatistics(
     val members: List<MemberStatistics>,
     val categories: List<CategoryStatistics>,
     val months: List<MonthStat>,
+    /** Oldest first; only filled when asked for. */
+    val days: List<DayStat> = emptyList(),
 )
 
 /** A project found in a Nextcloud account. */
@@ -223,6 +246,8 @@ data class BillEditorData(
     val defaultPayerId: Long?,
     /** Extra currencies a bill can be entered in, converted to [currencyName] on saving. */
     val currencies: List<Currency> = emptyList(),
+    /** The member the user is, null if not chosen or deactivated. */
+    val ownMemberId: Long? = null,
 )
 
 private object SyncState {
@@ -235,6 +260,7 @@ private object SyncState {
 private object AccessLevel {
     const val PARTICIPANT = 2L
     const val MAINTAINER = 3L
+    const val ADMIN = 4L
 }
 
 /** A member as entered in the member editor. */
@@ -310,6 +336,9 @@ class ProjectRepository(
                 Settlement.optimal(balances).map {
                     NamedTransfer(names[it.fromMemberId].orEmpty(), names[it.toMemberId].orEmpty(), it.amountCents)
                 },
+                archived = project.archived || project.archived_here,
+                own = projectMembers.firstOrNull { it.id == project.own_member_id }
+                    ?.let { OwnBalance(it.id, it.name, balances[it.id] ?: 0L) },
             )
         }
     }
@@ -322,6 +351,10 @@ class ProjectRepository(
                     canEdit = it.access_level >= AccessLevel.PARTICIPANT,
                     shareLink = if (it.account_name == null) ProjectLink(it.server_url, it.token, it.password) else null,
                     canManageMembers = it.access_level >= AccessLevel.MAINTAINER,
+                    canAdminister = it.access_level >= AccessLevel.ADMIN,
+                    archivedOnServer = it.archived,
+                    archivedHere = it.archived_here,
+                    ownMemberId = it.own_member_id,
                 )
             }
         }
@@ -364,19 +397,30 @@ class ProjectRepository(
         ProjectBalances(memberBalances, Settlement.optimal(balances))
     }
 
-    /** [monthOf] maps a bill timestamp (Unix seconds) to `year * 100 + month` in the user's time zone. */
-    fun observeStatistics(projectId: Long, monthOf: (Long) -> Int): Flow<ProjectStatistics> = combine(
+    /**
+     * [monthOf] maps a bill timestamp (Unix seconds) to `year * 100 + month` in the user's time zone.
+     * With [period], only bills with a timestamp in it count. With [dateOf], which maps a timestamp
+     * to its day, [ProjectStatistics.days] is filled too.
+     */
+    fun observeStatistics(
+        projectId: Long,
+        period: LongRange? = null,
+        dateOf: ((Long) -> CivilDate)? = null,
+        monthOf: (Long) -> Int,
+    ): Flow<ProjectStatistics> = combine(
         db.memberQueries.selectByProject(projectId).asFlow().mapToList(ioDispatcher),
         db.categoryQueries.selectCategories(projectId).asFlow().mapToList(ioDispatcher),
         db.billQueries.statsForProject(projectId).asFlow().mapToList(ioDispatcher),
     ) { members, categories, rows ->
         val bills = rows.groupBy { it.id }.values
             .filter { it.first().category_id != REIMBURSEMENT_CATEGORY_ID }
+            .filter { period == null || it.first().timestamp in period }
             .map { bill ->
                 val first = bill.first()
                 StatsBill(first.payer_id, first.amount, bill.map { it.member_id }, first.category_id, first.timestamp)
             }
-        val stats = StatisticsCalculator.compute(members.associate { it.id to it.weight }, bills, monthOf)
+        val weights = members.associate { it.id to it.weight }
+        val stats = StatisticsCalculator.compute(weights, bills, monthOf)
         val membersById = members.associateBy { it.id }
         val categoriesById = categories.associateBy { it.remote_id }
         ProjectStatistics(
@@ -396,6 +440,7 @@ class ProjectRepository(
                 }
                 .sortedByDescending { it.totalCents },
             months = stats.months,
+            days = dateOf?.let { StatisticsCalculator.perDay(weights, bills, it) }.orEmpty(),
         )
     }
 
@@ -467,6 +512,56 @@ class ProjectRepository(
             }
         }
         return failure
+    }
+
+    /** Remembers which member the user is, on this device. */
+    suspend fun setOwnMember(projectId: Long, memberId: Long) = withContext(ioDispatcher) {
+        db.projectQueries.setOwnMember(memberId, projectId)
+    }
+
+    /**
+     * Fills in the user's member in account projects where they haven't chosen one, if a member is
+     * linked with the account's Nextcloud user. [userIdOf] gives that user for an account name.
+     */
+    suspend fun detectOwnMembers(userIdOf: (accountName: String) -> String?) = withContext(ioDispatcher) {
+        db.projectQueries.ownMemberCandidates().executeAsList().groupBy { it.account_name!! }.forEach { (account, candidates) ->
+            val userId = userIdOf(account)?.takeIf { it.isNotEmpty() } ?: return@forEach
+            candidates.filter { it.user_id == userId }.forEach { db.projectQueries.setOwnMember(it.member_id, it.project_id) }
+        }
+    }
+
+    /** Renames the project on the server, for everyone. Needs admin access and a connection. */
+    suspend fun renameProject(projectId: Long, name: String) = withContext(ioDispatcher) {
+        syncMutex.withLock {
+            val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
+            api.renameProject(project.access(), name.trim())
+            db.projectQueries.setName(name.trim(), projectId)
+        }
+    }
+
+    /**
+     * Archives the project or takes it out of the archive: for everyone on the server with admin
+     * access (needs a connection), else on this device only.
+     */
+    suspend fun setArchived(projectId: Long, archived: Boolean) = withContext(ioDispatcher) {
+        syncMutex.withLock {
+            val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
+            if (project.access_level >= AccessLevel.ADMIN) {
+                api.archiveProject(project.access(), archived)
+                db.projectQueries.setArchived(archived, false, projectId)
+            } else {
+                db.projectQueries.setArchived(project.archived, archived, projectId)
+            }
+        }
+    }
+
+    /** Deletes the project on the server, for everyone and for good, and then on this device. */
+    suspend fun deleteProject(projectId: Long) = withContext(ioDispatcher) {
+        syncMutex.withLock {
+            val project = db.projectQueries.selectById(projectId).executeAsOneOrNull() ?: return@withLock
+            api.deleteProject(project.access())
+            db.projectQueries.delete(projectId)
+        }
     }
 
     private fun remoteMemberId(memberId: Long): Long =
@@ -656,6 +751,7 @@ class ProjectRepository(
             defaultPayerId = db.billQueries.lastPayer(projectId).executeAsOneOrNull()
                 ?.takeIf { id -> members.any { it.id == id && it.activated } }
                 ?: members.firstOrNull { it.activated }?.id,
+            ownMemberId = project.own_member_id?.takeIf { id -> members.any { it.id == id && it.activated } },
         )
     }
 
@@ -953,7 +1049,9 @@ class ProjectRepository(
     private val repeatingPushed = mutableListOf<Long>()
 
     private fun applyProjectInfo(projectId: Long, info: ProjectInfoDto) {
-        db.projectQueries.updateInfo(info.name, info.currencyName.orEmpty(), info.myAccessLevel.toLong(), projectId)
+        db.projectQueries.updateInfo(
+            info.name, info.currencyName.orEmpty(), info.myAccessLevel.toLong(), info.archivedTs != null, projectId,
+        )
 
         val localMembers = db.memberQueries.selectRemoteIds(projectId).executeAsList()
             .associate { it.remote_id!! to it.id }

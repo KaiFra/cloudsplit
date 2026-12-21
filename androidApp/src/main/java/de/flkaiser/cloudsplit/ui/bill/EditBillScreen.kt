@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -19,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
@@ -69,6 +71,8 @@ import de.flkaiser.cloudsplit.data.REIMBURSEMENT_ICON
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.extras.Extra
+import de.flkaiser.cloudsplit.ui.extras.ExtrasSheet
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -78,8 +82,11 @@ import java.time.ZoneOffset
 @Composable
 fun EditBillScreen(projectId: Long, billId: Long?, onClose: (deleted: DeletedBill?) -> Unit) {
     val container = appContainer()
+    val extras by container.extrasSettings.shown.collectAsStateWithLifecycle()
     val viewModel = viewModel(key = "bill-$projectId-$billId") {
-        EditBillViewModel(projectId, billId, container.repository, container.appScope)
+        EditBillViewModel(
+            projectId, billId, container.repository, container.appScope, preferOwnPayer = Extra.OwnBalance in extras,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.done) { if (state.done) onClose(state.deleted) }
@@ -93,6 +100,8 @@ fun EditBillScreen(projectId: Long, billId: Long?, onClose: (deleted: DeletedBil
         onChange = viewModel::update,
         onToggleOwer = viewModel::toggleOwer,
         onToggleAll = viewModel::toggleAllOwers,
+        shownExtras = extras,
+        onExtraChange = container.extrasSettings::setShown,
     )
 }
 
@@ -107,7 +116,10 @@ internal fun EditBillContent(
     onChange: ((BillForm) -> BillForm) -> Unit,
     onToggleOwer: (Long) -> Unit,
     onToggleAll: () -> Unit,
+    shownExtras: Set<Extra> = emptySet(),
+    onExtraChange: (Extra, Boolean) -> Unit = { _, _ -> },
 ) {
+    var choosingFields by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -136,7 +148,19 @@ internal fun EditBillContent(
             onToggleOwer = onToggleOwer,
             onToggleAll = onToggleAll,
             onSave = onSave,
+            shownFields = state.visibleFields(shownExtras),
+            onChooseFields = { choosingFields = true },
             modifier = Modifier.padding(padding),
+        )
+    }
+    if (choosingFields) {
+        ExtrasSheet(
+            title = R.string.bill_fields_title,
+            // A project without payment modes has nothing to choose there.
+            extras = Extra.BILL_FIELDS.filter { it != Extra.BillPaymentMode || state.data?.paymentModes?.isNotEmpty() == true },
+            shown = shownExtras,
+            onShownChange = onExtraChange,
+            onDismiss = { choosingFields = false },
         )
     }
 }
@@ -150,6 +174,8 @@ private fun BillFormContent(
     onToggleOwer: (Long) -> Unit,
     onToggleAll: () -> Unit,
     onSave: () -> Unit,
+    shownFields: Set<Extra>,
+    onChooseFields: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val form = state.form
@@ -277,19 +303,29 @@ private fun BillFormContent(
         }
 
         DateField(form.timestamp) { timestamp -> onChange { it.copy(timestamp = timestamp) } }
-        CategoryField(data, form.categoryId) { id -> onChange { it.copy(categoryId = id) } }
-        if (data.paymentModes.isNotEmpty()) {
+        if (Extra.BillCategory in shownFields) {
+            CategoryField(data, form.categoryId) { id -> onChange { it.copy(categoryId = id) } }
+        }
+        if (Extra.BillPaymentMode in shownFields && data.paymentModes.isNotEmpty()) {
             PaymentModeField(data, form.paymentModeId) { id -> onChange { it.copy(paymentModeId = id) } }
         }
-        RepeatSection(form.repeat, form.timestamp, today) { repeat -> onChange { it.copy(repeat = repeat) } }
-        OutlinedTextField(
-            value = form.comment,
-            onValueChange = { value -> onChange { it.copy(comment = value) } },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.bill_comment_label)) },
-            minLines = 2,
-            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-        )
+        if (Extra.BillRepeat in shownFields) {
+            RepeatSection(form.repeat, form.timestamp, today) { repeat -> onChange { it.copy(repeat = repeat) } }
+        }
+        if (Extra.BillComment in shownFields) {
+            OutlinedTextField(
+                value = form.comment,
+                onValueChange = { value -> onChange { it.copy(comment = value) } },
+                modifier = Modifier.fillMaxWidth(),
+                label = { Text(stringResource(R.string.bill_comment_label)) },
+                minLines = 2,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+            )
+        }
+        TextButton(onClick = onChooseFields) {
+            Icon(Icons.Outlined.Tune, contentDescription = null, Modifier.size(18.dp))
+            Text(stringResource(R.string.action_choose_fields), Modifier.padding(start = 8.dp))
+        }
         Button(onClick = onSave, modifier = Modifier.fillMaxWidth()) {
             Text(stringResource(R.string.action_save))
         }

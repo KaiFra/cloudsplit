@@ -266,7 +266,7 @@ private fun DateChip(filter: BillFilter, onChange: (from: Long?, until: Long?) -
 /** Picks whole days in the user's time zone; [onSelect] gets the start of the first and of the day after the last. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DateRangeDialog(from: Long?, until: Long?, onSelect: (Long?, Long?) -> Unit, onDismiss: () -> Unit) {
+internal fun DateRangeDialog(from: Long?, until: Long?, onSelect: (Long?, Long?) -> Unit, onDismiss: () -> Unit) {
     val zone = ZoneId.systemDefault()
     // The picker works in UTC midnights.
     fun LocalDate.toPickerMillis() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()

@@ -17,6 +17,7 @@ import de.flkaiser.cloudsplit.domain.isAmountExpression
 import de.flkaiser.cloudsplit.domain.roundToCents
 import de.flkaiser.cloudsplit.domain.withForeignAmount
 import de.flkaiser.cloudsplit.domain.withoutForeignAmounts
+import de.flkaiser.cloudsplit.ui.extras.Extra
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -46,7 +47,15 @@ data class BillForm(
     val ownAmounts: Map<Long, String> = emptyMap(),
     val paymentModeId: Long? = null,
     val repeat: BillRepeat = BillRepeat.NONE,
-)
+) {
+    /** Optional fields that have a value. */
+    val usedFields: Set<Extra> = setOfNotNull(
+        Extra.BillCategory.takeIf { categoryId != null },
+        Extra.BillPaymentMode.takeIf { paymentModeId != null },
+        Extra.BillRepeat.takeIf { repeat.repeats },
+        Extra.BillComment.takeIf { comment.isNotBlank() },
+    )
+}
 
 data class EditBillUiState(
     val isNew: Boolean,
@@ -59,7 +68,15 @@ data class EditBillUiState(
     val done: Boolean = false,
     /** The bill if it was deleted, so the project screen can offer to undo it. */
     val deleted: DeletedBill? = null,
+    /** Optional fields the bill had a value for when it was opened. */
+    val loadedFields: Set<Extra> = emptySet(),
 ) {
+    /**
+     * Optional fields to show: the ones the user wants to see ([shownExtras]) plus those with a value,
+     * so nothing gets saved that isn't visible. A field emptied while editing stays.
+     */
+    fun visibleFields(shownExtras: Set<Extra>): Set<Extra> = shownExtras + loadedFields + form.usedFields
+
     /** Foreign currencies the amount can be typed in; Cospend needs a main currency to convert to. */
     val currencies: List<Currency> = data?.currencies.orEmpty().takeIf { data?.currencyName?.isNotBlank() == true }.orEmpty()
 
@@ -134,6 +151,8 @@ class EditBillViewModel(
     private val repository: ProjectRepository,
     private val appScope: CoroutineScope,
     clock: () -> Long = System::currentTimeMillis,
+    /** Whether the user pays new bills by default, if they chose their member. */
+    private val preferOwnPayer: Boolean = false,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(EditBillUiState(isNew = billId == null))
@@ -162,12 +181,12 @@ class EditBillViewModel(
                 )
             } else {
                 BillForm(
-                    payerId = data.defaultPayerId,
+                    payerId = data.ownMemberId?.takeIf { preferOwnPayer } ?: data.defaultPayerId,
                     owerIds = data.members.filter { it.activated }.map { it.id }.toSet(),
                     timestamp = clock() / 1000,
                 )
             }
-            _state.update { it.copy(data = data, form = form) }
+            _state.update { it.copy(data = data, form = form, loadedFields = form.usedFields) }
         }
     }
 

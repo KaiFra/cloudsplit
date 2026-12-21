@@ -15,6 +15,12 @@ CREATE TABLE project (
     -- Name of the Nextcloud app account the project is accessed with; null for share links.
     -- Added in schema version 2, so it comes last (see 1.sqm).
     account_name TEXT,
+    -- Archived on the server, for everyone. This and the following were added in schema version 5.
+    archived INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    -- Archived on this device only, by someone who may not archive it on the server.
+    archived_here INTEGER AS kotlin.Boolean NOT NULL DEFAULT 0,
+    -- The member the user is, null until chosen. Can name a member that is gone; ids aren't reused.
+    own_member_id INTEGER,
     UNIQUE (server_url, token)
 );
 
@@ -35,10 +41,27 @@ lastInsertRowId:
 SELECT last_insert_rowid();
 
 updateInfo:
-UPDATE project SET name = ?, currency_name = ?, access_level = ? WHERE id = ?;
+UPDATE project SET name = ?, currency_name = ?, access_level = ?, archived = ? WHERE id = ?;
 
 updateSynced:
 UPDATE project SET bills_last_changed = ?, last_synced_at = ? WHERE id = ?;
+
+setName:
+UPDATE project SET name = ? WHERE id = ?;
+
+setArchived:
+UPDATE project SET archived = ?, archived_here = ? WHERE id = ?;
+
+setOwnMember:
+UPDATE project SET own_member_id = ? WHERE id = ?;
+
+-- Members linked with a Nextcloud user, of account projects where the user hasn't chosen their member.
+ownMemberCandidates:
+SELECT p.id AS project_id, p.account_name, m.id AS member_id, m.user_id
+FROM project p
+JOIN member m ON m.project_id = p.id
+WHERE p.account_name IS NOT NULL AND m.user_id IS NOT NULL
+    AND (p.own_member_id IS NULL OR p.own_member_id NOT IN (SELECT id FROM member));
 
 delete:
 DELETE FROM project WHERE id = ?;
@@ -56,6 +79,9 @@ SELECT
     p.name,
     p.currency_name,
     p.last_synced_at,
+    p.archived,
+    p.archived_here,
+    p.own_member_id,
     (SELECT COUNT(*) FROM member m WHERE m.project_id = p.id AND m.activated = 1) AS member_count,
     (SELECT COUNT(*) FROM bill b WHERE b.project_id = p.id AND b.sync_state != 3) AS bill_count
 FROM project p

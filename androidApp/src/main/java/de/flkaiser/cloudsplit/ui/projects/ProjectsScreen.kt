@@ -12,8 +12,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.ElevatedCard
@@ -27,9 +30,13 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -46,7 +53,9 @@ import de.flkaiser.cloudsplit.data.ProjectSummary
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.extras.Extra
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
+import kotlin.math.abs
 
 @Composable
 fun ProjectsScreen(
@@ -58,7 +67,10 @@ fun ProjectsScreen(
     val container = appContainer()
     val viewModel = viewModel { ProjectsViewModel(container.repository) }
     val projects by viewModel.projects.collectAsStateWithLifecycle()
-    ProjectsContent(projects, onJoinProject, onOpenProject, onSettings, onAbout)
+    val extras by container.extrasSettings.shown.collectAsStateWithLifecycle()
+    ProjectsContent(
+        projects, onJoinProject, onOpenProject, onSettings, onAbout, showOwnBalance = Extra.OwnBalance in extras,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -69,7 +81,10 @@ internal fun ProjectsContent(
     onOpenProject: (Long) -> Unit,
     onSettings: () -> Unit,
     onAbout: () -> Unit,
+    /** The user's own balance instead of all payments, in projects where they chose their member. */
+    showOwnBalance: Boolean = false,
 ) {
+    var archiveOpen by rememberSaveable { mutableStateOf(false) }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -107,16 +122,39 @@ internal fun ProjectsContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(projects, key = { it.id }) { project ->
-                    ProjectCard(project, onClick = { onOpenProject(project.id) })
+                val (archived, active) = projects.partition { it.archived }
+                items(active, key = { it.id }) { project ->
+                    ProjectCard(project, showOwnBalance, onClick = { onOpenProject(project.id) })
+                }
+                if (archived.isNotEmpty()) {
+                    item(key = "archive") { ArchiveHeader(archived.size, archiveOpen) { archiveOpen = !archiveOpen } }
+                    if (archiveOpen) {
+                        items(archived, key = { it.id }) { project ->
+                            ProjectCard(project, showOwnBalance, onClick = { onOpenProject(project.id) })
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/** Opens and closes the list of archived projects. */
 @Composable
-private fun ProjectCard(project: ProjectSummary, onClick: () -> Unit) {
+private fun ArchiveHeader(count: Int, open: Boolean, onToggle: () -> Unit) {
+    TextButton(onClick = onToggle) {
+        Icon(Icons.Outlined.Inventory2, contentDescription = null, Modifier.size(18.dp))
+        Text(stringResource(R.string.projects_archived, count), Modifier.padding(horizontal = 8.dp))
+        Icon(
+            if (open) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+            stringResource(if (open) R.string.action_collapse else R.string.action_expand),
+            Modifier.size(18.dp),
+        )
+    }
+}
+
+@Composable
+private fun ProjectCard(project: ProjectSummary, showOwnBalance: Boolean, onClick: () -> Unit) {
     ElevatedCard(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -129,7 +167,35 @@ private fun ProjectCard(project: ProjectSummary, onClick: () -> Unit) {
                         pluralStringResource(R.plurals.project_bills, project.billCount.toInt(), project.billCount)
                 )
             },
-            trailingContent = { BalanceSummary(project) },
+            trailingContent = {
+                val own = project.own?.takeIf { showOwnBalance }
+                if (own != null) OwnBalanceSummary(own.balanceCents, project.currencyName) else BalanceSummary(project)
+            },
+        )
+    }
+}
+
+/** What the user gets back or owes. */
+@Composable
+private fun OwnBalanceSummary(cents: Long, currency: String) {
+    Column(horizontalAlignment = Alignment.End) {
+        if (cents != 0L) {
+            Text(
+                Format.cents(abs(cents), currency),
+                style = MaterialTheme.typography.titleSmall,
+                color = if (cents > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+            )
+        }
+        Text(
+            stringResource(
+                when {
+                    cents > 0 -> R.string.own_get_back_label
+                    cents < 0 -> R.string.own_owe_label
+                    else -> R.string.own_settled
+                },
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }

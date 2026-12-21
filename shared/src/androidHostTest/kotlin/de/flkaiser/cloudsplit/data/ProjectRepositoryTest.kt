@@ -10,6 +10,7 @@ import de.flkaiser.cloudsplit.domain.BillRepeat
 import de.flkaiser.cloudsplit.domain.CivilDate
 import de.flkaiser.cloudsplit.domain.RepeatFrequency
 import de.flkaiser.cloudsplit.domain.Currency
+import de.flkaiser.cloudsplit.domain.DayStat
 import de.flkaiser.cloudsplit.domain.Transfer
 import de.flkaiser.cloudsplit.link.ProjectLink
 import io.ktor.client.engine.mock.MockEngine
@@ -60,7 +61,8 @@ class ProjectRepositoryTest {
             requestedUrls += request.url.toString()
             val json = headersOf("Content-Type", "application/json")
             if (request.method != HttpMethod.Get) {
-                val path = request.url.encodedPath.substringAfter("/secret/")
+                // Empty for the project itself.
+                val path = request.url.encodedPath.substringAfter("/secret/", "")
                 writes += "${request.method.value} $path ${(request.body as? TextContent)?.text.orEmpty()}".trim()
                 if (rejectWrites) {
                     return@MockEngine respond(Fixtures.ocs("""{"message":"Not a valid choice"}"""), HttpStatusCode.BadRequest, json)
@@ -118,6 +120,98 @@ class ProjectRepositoryTest {
         val bob = balances.members[0].memberId
         val carol = balances.members[2].memberId
         assertEquals(listOf(Transfer(carol, bob, 3000)), balances.settlement)
+    }
+
+    @Test
+    fun ownBalanceIsTheChosenMembers() = runTest {
+        val id = repository.join(link)
+        assertNull(repository.observeProjects().first().single().own)
+        assertNull(repository.editorData(id).ownMemberId)
+
+        val members = repository.observeMembers(id).first().associate { it.name to it.id }
+        repository.setOwnMember(id, members.getValue("Bob"))
+        assertEquals(OwnBalance(members.getValue("Bob"), "Bob", 3000), repository.observeProjects().first().single().own)
+        assertEquals(members.getValue("Bob"), repository.editorData(id).ownMemberId)
+        assertEquals(members.getValue("Bob"), repository.observeProject(id).first()!!.ownMemberId)
+
+        // Carol is deactivated: she has a balance, but isn't offered as payer.
+        repository.setOwnMember(id, members.getValue("Carol"))
+        assertEquals(-3000, repository.observeProjects().first().single().own!!.balanceCents)
+        assertNull(repository.editorData(id).ownMemberId)
+        // Syncing keeps the choice.
+        repository.refresh(id)
+        assertEquals("Carol", repository.observeProjects().first().single().own!!.name)
+    }
+
+    @Test
+    fun adminsRenameArchiveAndDeleteOnTheServer() = runTest {
+        projectResponse = Fixtures.projectInfo(accessLevel = 4)
+        val id = repository.join(link)
+        assertTrue(repository.observeProject(id).first()!!.canAdminister)
+
+        repository.renameProject(id, " Ski trip ")
+        assertEquals("Ski trip", repository.observeProject(id).first()!!.name)
+        repository.setArchived(id, true)
+        assertTrue(repository.observeProject(id).first()!!.archivedOnServer)
+        assertTrue(repository.observeProjects().first().single().archived)
+        repository.setArchived(id, false)
+        assertFalse(repository.observeProjects().first().single().archived)
+        repository.deleteProject(id)
+        assertTrue(repository.observeProjects().first().isEmpty())
+
+        assertEquals(
+            listOf("""PUT  {"name":"Ski trip"}""", """PUT  {"archivedTs":0}""", """PUT  {"archivedTs":-1}""", "DELETE"),
+            writes,
+        )
+    }
+
+    @Test
+    fun failedServerChangesKeepTheProject() = runTest {
+        projectResponse = Fixtures.projectInfo(accessLevel = 4)
+        val id = repository.join(link)
+        rejectWrites = true
+        assertFailsWith<CospendException> { repository.deleteProject(id) }
+        assertFailsWith<CospendException> { repository.setArchived(id, true) }
+        assertFailsWith<CospendException> { repository.renameProject(id, "Other") }
+        val project = repository.observeProject(id).first()!!
+        assertEquals("Trip", project.name)
+        assertFalse(project.archived)
+    }
+
+    @Test
+    fun othersArchiveOnThisDeviceOnly() = runTest {
+        val id = repository.join(link)
+        repository.setArchived(id, true)
+        repository.refresh(id)
+
+        val project = repository.observeProject(id).first()!!
+        assertTrue(project.archivedHere)
+        assertFalse(project.archivedOnServer)
+        assertTrue(project.canChangeArchived)
+        assertTrue(writes.isEmpty(), writes.toString())
+        repository.setArchived(id, false)
+        assertFalse(repository.observeProjects().first().single().archived)
+    }
+
+    @Test
+    fun projectsArchivedOnTheServerAreArchivedHere() = runTest {
+        projectResponse = Fixtures.projectInfo(archivedTs = 1690000000)
+        val id = repository.join(link)
+        assertTrue(repository.observeProjects().first().single().archived)
+        // Only an admin can change that.
+        assertFalse(repository.observeProject(id).first()!!.canChangeArchived)
+    }
+
+    @Test
+    fun statisticsOfAPeriod() = runTest {
+        val id = repository.join(link)
+        val dateOf = { seconds: Long -> CivilDate.fromEpochDay(seconds / 86_400) }
+        // The bills are at 1700000010 (Pizza) and 1700000011 (Hotel).
+        val stats = repository.observeStatistics(id, 1700000011L..1700000020L, dateOf) { 202311 }.first()
+        assertEquals(6000, stats.totalCents)
+        assertEquals(1, stats.billCount)
+        assertEquals(listOf(DayStat(CivilDate(2023, 11, 14), 6000)), stats.days)
+        assertEquals(0, repository.observeStatistics(id, 0L..5L, dateOf) { 202311 }.first().billCount)
     }
 
     @Test

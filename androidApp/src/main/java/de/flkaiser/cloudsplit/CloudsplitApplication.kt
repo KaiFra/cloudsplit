@@ -15,6 +15,8 @@ import de.flkaiser.cloudsplit.nextcloud.NextcloudAccounts
 import de.flkaiser.cloudsplit.nextcloud.SsoAccountTransport
 import de.flkaiser.cloudsplit.sync.BillNotifications
 import de.flkaiser.cloudsplit.sync.SyncSettings
+import de.flkaiser.cloudsplit.ui.extras.Extra
+import de.flkaiser.cloudsplit.ui.extras.ExtrasSettings
 import de.flkaiser.cloudsplit.ui.theme.ThemeSettings
 import de.flkaiser.cloudsplit.widget.BalanceWidget
 import io.ktor.client.engine.okhttp.OkHttp
@@ -24,6 +26,7 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -36,9 +39,21 @@ class CloudsplitApplication : Application() {
         BillNotifications.createChannels(this)
         container.syncSettings.applySchedule()
         container.appScope.launch {
-            // Any change to projects, bills or members, from a sync or on this device, redraws the widgets.
-            container.repository.observeProjects().drop(1).debounce(1_000).collect {
+            // Any change to projects, bills or members, from a sync or on this device, redraws the widgets,
+            // and so does switching between all payments and the own balance.
+            combine(container.repository.observeProjects(), container.extrasSettings.shown) { projects, shown -> projects to shown }
+                .drop(1).debounce(1_000).collect {
                 BalanceWidget.refresh(this@CloudsplitApplication)
+            }
+        }
+        container.appScope.launch {
+            // In account projects the user's own member is often known already: the one linked with their user.
+            combine(container.repository.observeProjects(), container.extrasSettings.shown) { projects, shown ->
+                if (Extra.OwnBalance in shown) projects.filter { it.own == null }.map { it.id to it.memberCount } else emptyList()
+            }.distinctUntilChanged().collect { missing ->
+                if (missing.isNotEmpty()) {
+                    container.repository.detectOwnMembers { container.nextcloudAccounts.get(it)?.userId }
+                }
             }
         }
     }
@@ -72,6 +87,9 @@ class AppContainer(application: Application) {
     val avatarLoader = AvatarLoader(application, httpClient, accountTransport)
 
     val syncSettings = SyncSettings(application)
+
+    /** Parts of the app the user chose to show. */
+    val extrasSettings = ExtrasSettings(application)
 
     /** For work that must outlive a screen, like uploading a bill after its editor closed. */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -22,6 +22,9 @@ data class CategoryStat(val categoryId: Long?, val totalCents: Long)
 /** Spending per month in cents; [month] is `year * 100 + month`, e.g. 202612. */
 data class MonthStat(val month: Int, val totalCents: Long)
 
+/** Spending on one day in cents. */
+data class DayStat(val date: CivilDate, val totalCents: Long)
+
 data class Statistics(
     val totalCents: Long,
     val billCount: Int,
@@ -80,6 +83,17 @@ object StatisticsCalculator {
                 .map { MonthStat(it.key, it.value) }
                 .sortedByDescending { it.month },
         )
+    }
+
+    /** Spending per day, oldest first, of the bills [compute] counts. [dateOf] maps a timestamp to its day. */
+    fun perDay(memberWeights: Map<Long, Double>, bills: List<StatsBill>, dateOf: (Long) -> CivilDate): List<DayStat> {
+        val counted = bills.filter { bill ->
+            bill.payerId in memberWeights && bill.owerIds.sumOf { memberWeights[it] ?: 0.0 } > 0.0
+        }
+        val days = counted.groupBy { dateOf(it.timestamp) }.mapValues { (_, group) -> group.sumOf { it.amount } }
+        return toCents(days, (counted.sumOf { it.amount } * 100).roundToLong())
+            .map { DayStat(it.key, it.value) }
+            .sortedBy { it.date }
     }
 
     /** Rounds to cents; the rounding remainder goes to the largest value so the parts add up to [totalCents]. */

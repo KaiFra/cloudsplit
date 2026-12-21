@@ -35,21 +35,26 @@ import de.flkaiser.cloudsplit.MainActivity
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.data.ProjectSummary
 import de.flkaiser.cloudsplit.ui.common.Format
+import de.flkaiser.cloudsplit.ui.extras.Extra
 import kotlinx.coroutines.flow.first
 
-/** Home screen widget with every project and who owes whom; tapping a project opens it. */
+/**
+ * Home screen widget with every project that isn't archived and who owes whom, or the user's own
+ * balance if they show it; tapping a project opens it.
+ */
 class BalanceWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val repository = (context.applicationContext as CloudsplitApplication).container.repository
-        val projects = repository.observeProjects().first()
+        val container = (context.applicationContext as CloudsplitApplication).container
+        val projects = container.repository.observeProjects().first().filter { !it.archived }
+        val showOwn = Extra.OwnBalance in container.extrasSettings.shown.value
         provideContent {
-            GlanceTheme { Content(projects) }
+            GlanceTheme { Content(projects, showOwn) }
         }
     }
 
     @Composable
-    private fun Content(projects: List<ProjectSummary>) {
+    private fun Content(projects: List<ProjectSummary>, showOwn: Boolean) {
         val context = LocalContext.current
         Column(
             modifier = GlanceModifier
@@ -72,19 +77,29 @@ class BalanceWidget : GlanceAppWidget() {
                 )
             } else {
                 LazyColumn {
-                    items(projects, itemId = { it.id }) { project -> ProjectRow(project) }
+                    items(projects, itemId = { it.id }) { project -> ProjectRow(project, showOwn) }
                 }
             }
         }
     }
 
     @Composable
-    private fun ProjectRow(project: ProjectSummary) {
+    private fun ProjectRow(project: ProjectSummary, showOwn: Boolean) {
         val context = LocalContext.current
         val open = Intent(context, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_PROJECT_ID, project.id)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val own = project.own?.takeIf { showOwn }
         val lines = when {
+            own != null -> listOf(
+                when {
+                    own.balanceCents > 0 ->
+                        context.getString(R.string.own_get_back, Format.cents(own.balanceCents, project.currencyName))
+                    own.balanceCents < 0 ->
+                        context.getString(R.string.own_owe, Format.cents(-own.balanceCents, project.currencyName))
+                    else -> context.getString(R.string.own_settled)
+                },
+            )
             project.settlement.isEmpty() -> listOf(context.getString(R.string.project_settled))
             else -> project.settlement.take(MAX_TRANSFERS).map {
                 context.getString(R.string.project_owes, it.fromName, it.toName) + " · " +

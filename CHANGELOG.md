@@ -8,6 +8,18 @@ The section of a version is used as the text of its [GitHub release](https://git
 
 ## [Unreleased]
 
+### Added
+
+- Extras you can show and hide, all hidden at first to keep the app simple: in the settings, in a project's menu (Show or hide extras) and below the fields of the bill editor. Your choice is remembered
+- Extra "This is me": choose which member you are in a project (menu > This is me). The overview and the widget then show your own balance instead of all payments, and new bills are paid by you unless you change it. In projects of a Nextcloud account, the member linked with your user is chosen for you
+- Extra "Manage projects" (menu > Manage project): rename, archive and delete projects. With admin access this applies to everyone in Cospend; without it, you can archive a project on your device only
+- Extra "Statistics by period": statistics of this month, last month, this year or any range of days, e.g. a trip, with charts of the spending over time and of the categories
+
+### Changed
+
+- Category, payment mode, repeat and comment are extras of the bill editor now, so new bills only ask for the basics. Show the ones you use with "Show or hide fields". Bills that already have such a value still show it
+- Archived projects moved from the overview to an archive below it, and the widget leaves them out
+
 ## [1.0.1] - 2026-12-17
 
 ### Fixed

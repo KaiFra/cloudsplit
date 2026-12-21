@@ -187,6 +187,23 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
         return parse(response, ProjectInfoDto.serializer())
     }
 
+    /** Renames the project for everyone. Needs admin access. */
+    suspend fun renameProject(access: ProjectAccess, name: String) = editProject(access, EditProjectPayload(name = name))
+
+    /** Archives the project for everyone, or takes it out of the archive. Needs admin access. */
+    suspend fun archiveProject(access: ProjectAccess, archived: Boolean) =
+        editProject(access, EditProjectPayload(archivedTs = if (archived) ARCHIVED_NOW else ARCHIVED_UNSET))
+
+    private suspend fun editProject(access: ProjectAccess, payload: EditProjectPayload) {
+        val body = json.encodeToString(EditProjectPayload.serializer(), payload)
+        send(HttpMethod.Put, access, emptyList(), JsonElement.serializer(), body = body)
+    }
+
+    /** Deletes the project with all its bills for everyone, for good. Needs admin access. */
+    suspend fun deleteProject(access: ProjectAccess) {
+        send(HttpMethod.Delete, access, emptyList(), JsonElement.serializer())
+    }
+
     /** All projects the account owns or that are shared with it. */
     suspend fun listProjects(account: NextcloudAccount): List<ProjectInfoDto> {
         val response = accountRequest(account, HttpMethod.Get, OCS_API + "projects", emptyList(), null)
@@ -321,6 +338,10 @@ class CospendApi(private val client: HttpClient, private val accountTransport: A
 
         /** Access level that may add bills; what Cospend gives linked members. */
         const val ACCESS_PARTICIPANT = 2
+
+        // Cospend's ProjectMapper::ARCHIVED_TS_NOW and ARCHIVED_TS_UNSET; its API docs name other values.
+        private const val ARCHIVED_NOW = 0L
+        private const val ARCHIVED_UNSET = -1L
         private val OCS_HEADERS = mapOf("OCS-APIRequest" to "true", HttpHeaders.Accept to "application/json")
 
         internal val json = Json {
