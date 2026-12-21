@@ -1,5 +1,6 @@
 package de.flkaiser.cloudsplit.ui.project
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
@@ -61,14 +62,8 @@ internal fun StatsPeriodChips(period: StatsPeriod, onChange: (StatsPeriod) -> Un
         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        listOf(
-            StatsPeriod.All to R.string.period_all,
-            StatsPeriod.ThisMonth to R.string.period_this_month,
-            StatsPeriod.LastMonth to R.string.period_last_month,
-            StatsPeriod.ThisYear to R.string.period_this_year,
-        ).forEach { (option, label) ->
-            FilterChip(selected = period == option, onClick = { onChange(option) }, label = { Text(stringResource(label)) })
-        }
+        PeriodChip(StatsPeriod.All, R.string.period_all, period, onChange)
+        // Second, so a chosen range is in view without scrolling.
         FilterChip(
             selected = custom != null,
             onClick = { picking = true },
@@ -81,6 +76,9 @@ internal fun StatsPeriodChips(period: StatsPeriod, onChange: (StatsPeriod) -> Un
             },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(FilterChipDefaults.IconSize)) },
         )
+        PeriodChip(StatsPeriod.ThisMonth, R.string.period_this_month, period, onChange)
+        PeriodChip(StatsPeriod.LastMonth, R.string.period_last_month, period, onChange)
+        PeriodChip(StatsPeriod.ThisYear, R.string.period_this_year, period, onChange)
     }
     if (picking) {
         DateRangeDialog(
@@ -93,6 +91,11 @@ internal fun StatsPeriodChips(period: StatsPeriod, onChange: (StatsPeriod) -> Un
             onDismiss = { picking = false },
         )
     }
+}
+
+@Composable
+private fun PeriodChip(option: StatsPeriod, @StringRes label: Int, selected: StatsPeriod, onChange: (StatsPeriod) -> Unit) {
+    FilterChip(selected = option == selected, onClick = { onChange(option) }, label = { Text(stringResource(label)) })
 }
 
 /** Spending over time as columns; tapping one shows its amount, at first the highest is shown. */
