@@ -11,14 +11,16 @@ import de.flkaiser.cloudsplit.data.ProjectRepository
 import de.flkaiser.cloudsplit.data.ProjectStatistics
 import de.flkaiser.cloudsplit.domain.Transfer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 data class SyncUiState(val refreshing: Boolean = false, val error: Throwable? = null, val left: Boolean = false)
@@ -34,9 +36,25 @@ class ProjectViewModel(private val projectId: Long, private val repository: Proj
     val balances: StateFlow<ProjectBalances?> = repository.observeBalances(projectId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    val statistics: StateFlow<ProjectStatistics?> = repository.observeStatistics(projectId) { seconds ->
-        val date = Instant.ofEpochSecond(seconds).atZone(ZoneId.systemDefault())
-        date.year * 100 + date.monthValue
+    private val _statsPeriod = MutableStateFlow<StatsPeriod>(StatsPeriod.All)
+    val statsPeriod: StateFlow<StatsPeriod> = _statsPeriod.asStateFlow()
+
+    fun setStatsPeriod(period: StatsPeriod) {
+        _statsPeriod.value = period
+    }
+
+    /** Of the [statsPeriod]. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val statistics: StateFlow<ProjectStatistics?> = _statsPeriod.flatMapLatest { period ->
+        val zone = ZoneId.systemDefault()
+        repository.observeStatistics(
+            projectId,
+            period = period.timestamps(LocalDate.now(zone), zone),
+            dateOf = { it.toLocalDate(zone).toCivilDate() },
+        ) { seconds ->
+            val date = seconds.toLocalDate(zone)
+            date.year * 100 + date.monthValue
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private val _billFilter = MutableStateFlow<BillFilter?>(null)
@@ -95,6 +113,35 @@ class ProjectViewModel(private val projectId: Long, private val repository: Proj
         viewModelScope.launch {
             repository.recordSettlement(projectId, transfers, what)
             refresh()
+        }
+    }
+
+    fun setOwnMember(memberId: Long) {
+        viewModelScope.launch { repository.setOwnMember(projectId, memberId) }
+    }
+
+    fun rename(name: String) = manage { repository.renameProject(projectId, name) }
+
+    fun setArchived(archived: Boolean) = manage { repository.setArchived(projectId, archived) }
+
+    /** Deletes the project for everyone; the screen closes like after leaving. */
+    fun deleteForEveryone() = manage {
+        repository.deleteProject(projectId)
+        _sync.update { it.copy(left = true) }
+    }
+
+    /** Runs a change of the project on the server, shown as a refresh. */
+    private fun manage(change: suspend () -> Unit) {
+        _sync.update { it.copy(refreshing = true, error = null) }
+        viewModelScope.launch {
+            try {
+                change()
+                _sync.update { it.copy(refreshing = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _sync.update { it.copy(refreshing = false, error = e) }
+            }
         }
     }
 

@@ -37,6 +37,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.sync.SyncSettings
 import de.flkaiser.cloudsplit.ui.common.appContainer
+import de.flkaiser.cloudsplit.ui.extras.Extra
+import de.flkaiser.cloudsplit.ui.extras.ExtraSwitches
 import de.flkaiser.cloudsplit.ui.theme.CloudsplitTheme
 import de.flkaiser.cloudsplit.ui.theme.ColorSource
 import kotlin.math.roundToInt
@@ -51,10 +53,14 @@ fun SettingsScreen(onBack: () -> Unit) {
     val servers by theme.servers.collectAsStateWithLifecycle()
     val selectedServer by theme.selectedServer.collectAsStateWithLifecycle()
     val serverColors by theme.serverColors.collectAsStateWithLifecycle()
+    val extras = appContainer().extrasSettings
+    val shownExtras by extras.shown.collectAsStateWithLifecycle()
     val context = LocalContext.current
     SettingsContent(
         intervalMinutes = interval,
         colors = ColorSettingsState(source, customColor, servers, selectedServer, serverColors),
+        shownExtras = shownExtras,
+        onExtraChange = extras::setShown,
         onBack = onBack,
         onIntervalChange = settings::setIntervalMinutes,
         onColorSourceChange = theme::setSource,
@@ -74,6 +80,8 @@ fun SettingsScreen(onBack: () -> Unit) {
 private fun SettingsContent(
     intervalMinutes: Int,
     colors: ColorSettingsState,
+    shownExtras: Set<Extra>,
+    onExtraChange: (Extra, Boolean) -> Unit,
     onBack: () -> Unit,
     onIntervalChange: (Int) -> Unit,
     onColorSourceChange: (ColorSource) -> Unit,
@@ -101,6 +109,21 @@ private fun SettingsContent(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ColorSection(colors, onColorSourceChange, onServerChange, onCustomColorChange)
+            Text(
+                stringResource(R.string.extras_title),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
+            )
+            Text(
+                stringResource(R.string.extras_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            )
+            ElevatedCard(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                ExtraSwitches(Extra.entries, shownExtras, onExtraChange)
+            }
             Text(
                 stringResource(R.string.settings_sync_title),
                 style = MaterialTheme.typography.titleSmall,
@@ -171,6 +194,7 @@ private fun SettingsPreview() {
                 selectedServer = "https://cloud.example.com",
                 serverColors = mapOf("https://cloud.example.com" to 0x0082C9, "https://nc.example.org" to 0x43A047),
             ),
+            shownExtras = setOf(Extra.OwnBalance), onExtraChange = { _, _ -> },
             onBack = {}, onIntervalChange = {}, onColorSourceChange = {}, onServerChange = {}, onCustomColorChange = {},
             onOpenNotificationSettings = {},
         )

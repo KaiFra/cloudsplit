@@ -172,6 +172,10 @@ data class MemberPayload(
 @Serializable
 internal data class CreateProjectPayload(val id: String, val name: String)
 
+/** Body for editing a project; null keeps a value. */
+@Serializable
+internal data class EditProjectPayload(val name: String? = null, val archivedTs: Long? = null)
+
 /** Body for sharing a project with a Nextcloud user. */
 @Serializable
 internal data class UserSharePayload(

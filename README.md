@@ -27,7 +27,9 @@ Your projects live on a Nextcloud instance of your choice, so you decide where y
 * search bills and filter them by payer, category, payment mode and date
 * see who owes whom and get a settlement plan with as few transfers as possible
 * get notified about new, changed and deleted bills, without Google services: projects sync in the background every 15 minutes to 4 hours, or only when you want
-* project statistics per member, category and month
+* project statistics per member, category and month, with charts and for any period if you like
+* extras to show or hide as you need them: your own balance at a glance, categories, payment modes, recurring bills, comments and more
+* rename, archive and delete projects
 * share projects as link or QR code, export them as CSV in Cospend's format
 * home screen widget with who owes whom, and app shortcuts to add a bill
 * English and German

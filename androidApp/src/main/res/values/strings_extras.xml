@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional parts of the app, see Extra. -->
+<resources>
+    <string name="extras_title">Extras</string>
+    <string name="extras_hint">Hidden at first to keep Cloudsplit simple. Show what you need; your choice is remembered.</string>
+    <string name="action_choose_extras">Show or hide extras</string>
+    <string name="extra_own_balance">This is me</string>
+    <string name="extra_own_balance_text">Choose which member you are: overview and widget show your balance, and new bills are paid by you</string>
+    <string name="extra_manage_projects">Manage projects</string>
+    <string name="extra_manage_projects_text">Rename, archive and delete projects</string>
+    <string name="extra_statistics">Statistics by period</string>
+    <string name="extra_statistics_text">Choose a month, a year or a trip, with charts</string>
+    <string name="extra_bill_category_text">What kind of expense a bill is</string>
+    <string name="extra_bill_payment_mode_text">How it was paid, e.g. card or cash</string>
+    <string name="extra_bill_repeat_text">Bills that come back, like the rent</string>
+    <string name="extra_bill_comment">Comment</string>
+    <string name="extra_bill_comment_text">Notes about a bill</string>
+    <string name="bill_fields_title">Fields of a bill</string>
+    <string name="action_choose_fields">Show or hide fields</string>
+    <string name="projects_archived">Archived (%1$d)</string>
+    <string name="action_expand">Expand</string>
+    <string name="action_collapse">Collapse</string>
+    <string name="own_get_back">You get back %1$s</string>
+    <string name="own_owe">You owe %1$s</string>
+    <string name="own_get_back_label">you get back</string>
+    <string name="own_owe_label">you owe</string>
+    <string name="own_settled">You\'re even</string>
+    <string name="action_own_member">This is me</string>
+    <string name="own_member_title">Who are you in this project?</string>
+    <string name="own_member_text">Then the overview and the widget show your own balance</string>
+    <string name="own_member_name">%1$s (you)</string>
+    <string name="action_manage_project">Manage project</string>
+    <string name="manage_project_admin">Changes apply to everyone in the project and need a connection to the server.</string>
+    <string name="manage_project_not_admin">Only admins of the project can rename or delete it, or archive it for everyone.</string>
+    <string name="project_archived">Archived</string>
+    <string name="action_rename">Rename</string>
+    <string name="rename_project_title">Rename project</string>
+    <string name="action_archive">Archive</string>
+    <string name="action_unarchive">Take out of the archive</string>
+    <string name="action_delete_project">Delete project</string>
+    <string name="archive_title">Archive project?</string>
+    <string name="archive_text">The project is archived in Cospend for everyone. In Cloudsplit it moves to the archive below your projects, and the widget no longer shows it. You can take it out again anytime.</string>
+    <string name="archive_text_here">The project moves to the archive below your projects, on this device only, and the widget no longer shows it. You can take it out again anytime.</string>
+    <string name="delete_project_title">Delete “%1$s” for everyone?</string>
+    <string name="delete_project_text">The project and all its bills are deleted on the server, for every member. This can\'t be undone. To only remove it from this device, leave the project instead.</string>
+    <string name="stats_empty_period">No spending in this period</string>
+    <string name="stats_over_time">Over time</string>
+    <string name="stats_chart_description">Spending from %1$s to %2$s. Highest: %3$s with %4$s</string>
+    <string name="period_all">All</string>
+    <string name="period_this_month">This month</string>
+    <string name="period_last_month">Last month</string>
+    <string name="period_this_year">This year</string>
+    <string name="period_custom">Period</string>
+</resources>

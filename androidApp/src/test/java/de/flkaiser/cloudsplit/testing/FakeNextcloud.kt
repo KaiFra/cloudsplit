@@ -209,6 +209,10 @@ class FakeNextcloud(dispatcher: CoroutineDispatcher) {
             segments.first() == "projects" -> {
                 val project = projects.firstOrNull { it.id == segments[1] }
                     ?: return RawResponse(404, ocs(JsonNull).encodeToByteArray())
+                if (segments.size == 2 && method == HttpMethod.Delete) {
+                    projects -= project
+                    return json(ocs(buildJsonObject { put("message", "DELETED") }))
+                }
                 json(ocs(project.answer(method, segments.drop(2), query, body)))
             }
             else -> error("Unexpected request: $method $path")
@@ -223,7 +227,13 @@ class FakeNextcloud(dispatcher: CoroutineDispatcher) {
     ): JsonElement {
         val id = path.getOrNull(1)?.toLong()
         when (path.firstOrNull()) {
-            null -> return info()
+            null -> {
+                if (method == HttpMethod.Get) return info()
+                val change = parse(body)
+                change.text("name")?.let { name = it }
+                // Like Cospend: -1 takes the project out of the archive, 0 archives it now.
+                change.text("archivedTs")?.let { archived = it != "-1" }
+            }
             "bills" -> when (method) {
                 HttpMethod.Get -> return billList(if ("deleted" to "1" in query) trash else activeBills)
                 HttpMethod.Post -> return JsonPrimitive(nextId++).also { bills += parse(body).toBill(it.long) }

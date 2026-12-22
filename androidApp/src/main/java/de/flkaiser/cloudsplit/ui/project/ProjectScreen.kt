@@ -38,14 +38,17 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Handshake
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -104,6 +107,8 @@ import de.flkaiser.cloudsplit.nextcloud.AvatarSource
 import de.flkaiser.cloudsplit.ui.common.Format
 import de.flkaiser.cloudsplit.ui.common.appContainer
 import de.flkaiser.cloudsplit.ui.common.errorMessage
+import de.flkaiser.cloudsplit.ui.extras.Extra
+import de.flkaiser.cloudsplit.ui.extras.ExtrasSheet
 import de.flkaiser.cloudsplit.widget.AppShortcuts
 import kotlinx.coroutines.flow.drop
 
@@ -127,12 +132,20 @@ fun ProjectScreen(
     val statistics by viewModel.statistics.collectAsStateWithLifecycle()
     val sync by viewModel.sync.collectAsStateWithLifecycle()
     val billFilter by viewModel.billFilter.collectAsStateWithLifecycle()
+    val statsPeriod by viewModel.statsPeriod.collectAsStateWithLifecycle()
+    val extras by container.extrasSettings.shown.collectAsStateWithLifecycle()
+    // Without the period chips there'd be no way back to all bills.
+    val periodShown = Extra.StatisticsCharts in extras
+    LaunchedEffect(periodShown) { if (!periodShown) viewModel.setStatsPeriod(StatsPeriod.All) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var confirmLeave by remember { mutableStateOf(false) }
     var settling by rememberSaveable { mutableStateOf(false) }
     var sharing by rememberSaveable { mutableStateOf(false) }
+    var managing by rememberSaveable { mutableStateOf(false) }
+    var choosingOwn by rememberSaveable { mutableStateOf(false) }
+    var choosingExtras by rememberSaveable { mutableStateOf(false) }
     val currency = project?.currencyName.orEmpty()
 
     val context = LocalContext.current
@@ -222,7 +235,41 @@ fun ProjectScreen(
             onExportCsv = { exportLauncher.launch(csvFileName(project?.name)) },
             billFilter = billFilter,
             onBillFilterChange = viewModel::setBillFilter,
+            extras = extras,
+            statsPeriod = statsPeriod,
+            onStatsPeriodChange = viewModel::setStatsPeriod,
+            onManage = { managing = true },
+            onChooseOwn = { choosingOwn = true },
+            onChooseExtras = { choosingExtras = true },
         )
+
+        val currentProject = project
+        if (managing && currentProject != null) {
+            ManageProjectSheet(
+                project = currentProject,
+                onRename = viewModel::rename,
+                onSetArchived = viewModel::setArchived,
+                onDelete = viewModel::deleteForEveryone,
+                onDismiss = { managing = false },
+            )
+        }
+        if (choosingOwn) {
+            OwnMemberDialog(
+                members = balances?.members.orEmpty().filter { it.activated },
+                ownMemberId = project?.ownMemberId,
+                onChoose = { choosingOwn = false; viewModel.setOwnMember(it) },
+                onDismiss = { choosingOwn = false },
+            )
+        }
+        if (choosingExtras) {
+            ExtrasSheet(
+                title = R.string.extras_title,
+                extras = Extra.PROJECT,
+                shown = extras,
+                onShownChange = container.extrasSettings::setShown,
+                onDismiss = { choosingExtras = false },
+            )
+        }
 
         val currentBalances = balances
         if (settling && currentBalances != null) {
@@ -289,6 +336,12 @@ internal fun ProjectContent(
     onExportCsv: () -> Unit = {},
     billFilter: BillFilter? = null,
     onBillFilterChange: (BillFilter?) -> Unit = {},
+    extras: Set<Extra> = emptySet(),
+    statsPeriod: StatsPeriod = StatsPeriod.All,
+    onStatsPeriodChange: (StatsPeriod) -> Unit = {},
+    onManage: () -> Unit = {},
+    onChooseOwn: () -> Unit = {},
+    onChooseExtras: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     BackHandler(enabled = selectedTab == 0 && billFilter != null) { onBillFilterChange(null) }
@@ -308,9 +361,10 @@ internal fun ProjectContent(
                                         value = System.currentTimeMillis()
                                     }
                                 }
+                                val synced = if (now - it < 60_000) stringResource(R.string.project_synced_now)
+                                else stringResource(R.string.project_synced, Format.relativeTime(it, now))
                                 Text(
-                                    if (now - it < 60_000) stringResource(R.string.project_synced_now)
-                                    else stringResource(R.string.project_synced, Format.relativeTime(it, now)),
+                                    if (project?.archived == true) stringResource(R.string.project_archived) + " · " + synced else synced,
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -349,6 +403,13 @@ internal fun ProjectContent(
                                 leadingIcon = { Icon(Icons.Outlined.Groups, contentDescription = null) },
                                 onClick = { menuOpen = false; onOpenMembers() },
                             )
+                            if (Extra.OwnBalance in extras && balances?.members?.isNotEmpty() == true) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_own_member)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Person, contentDescription = null) },
+                                    onClick = { menuOpen = false; onChooseOwn() },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_export_csv)) },
                                 leadingIcon = { Icon(Icons.Outlined.FileDownload, contentDescription = null) },
@@ -358,6 +419,19 @@ internal fun ProjectContent(
                                 text = { Text(stringResource(R.string.action_trash)) },
                                 leadingIcon = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                                 onClick = { menuOpen = false; onOpenTrash() },
+                            )
+                            // An archived project can always be taken out of the archive again.
+                            if (project != null && (Extra.ManageProjects in extras || project.archived)) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.action_manage_project)) },
+                                    leadingIcon = { Icon(Icons.Outlined.Edit, contentDescription = null) },
+                                    onClick = { menuOpen = false; onManage() },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.action_choose_extras)) },
+                                leadingIcon = { Icon(Icons.Outlined.Tune, contentDescription = null) },
+                                onClick = { menuOpen = false; onChooseExtras() },
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_leave_project)) },
@@ -411,8 +485,10 @@ internal fun ProjectContent(
         ) {
             when (selectedTab) {
                 0 -> BillsTab(bills, billFilter, onBillFilterChange, currency, onOpenBill.takeIf { project?.canEdit == true })
-                1 -> BalancesTab(balances, currency)
-                else -> StatisticsTab(statistics, currency)
+                1 -> BalancesTab(balances, currency, Extra.OwnBalance in extras, project?.ownMemberId, onChooseOwn)
+                else -> StatisticsTab(
+                    statistics, currency, Extra.StatisticsCharts in extras, statsPeriod, onStatsPeriodChange,
+                )
             }
         }
     }
@@ -526,7 +602,13 @@ private fun PayerAvatar(bill: BillItem) {
 }
 
 @Composable
-private fun BalancesTab(balances: ProjectBalances?, currency: String) {
+private fun BalancesTab(
+    balances: ProjectBalances?,
+    currency: String,
+    showOwn: Boolean,
+    ownMemberId: Long?,
+    onChooseOwn: () -> Unit,
+) {
     if (balances == null) return
     if (balances.members.isEmpty()) {
         EmptyState(Icons.Outlined.TaskAlt, stringResource(R.string.balances_no_members))
@@ -539,13 +621,21 @@ private fun BalancesTab(balances: ProjectBalances?, currency: String) {
             // Bottom padding keeps the last member clear of the FAB.
             .padding(top = 8.dp, bottom = 96.dp),
     ) {
+        if (showOwn && balances.members.none { it.memberId == ownMemberId }) {
+            ListItem(
+                modifier = Modifier.clickable(onClick = onChooseOwn),
+                leadingContent = { Icon(Icons.Outlined.Person, null, tint = MaterialTheme.colorScheme.primary) },
+                headlineContent = { Text(stringResource(R.string.own_member_title)) },
+                supportingContent = { Text(stringResource(R.string.own_member_text)) },
+            )
+        }
         SectionTitle(stringResource(R.string.balances_title))
-        balances.members.forEach { BalanceRow(it, currency) }
+        balances.members.forEach { BalanceRow(it, currency, isOwn = showOwn && it.memberId == ownMemberId) }
     }
 }
 
 @Composable
-private fun BalanceRow(member: MemberBalance, currency: String) {
+private fun BalanceRow(member: MemberBalance, currency: String, isOwn: Boolean) {
     val color = when {
         member.balanceCents > 0 -> MaterialTheme.colorScheme.primary
         member.balanceCents < 0 -> MaterialTheme.colorScheme.error
@@ -553,7 +643,9 @@ private fun BalanceRow(member: MemberBalance, currency: String) {
     }
     ListItem(
         leadingContent = { Avatar(member.name, member.color, userId = member.userId) },
-        headlineContent = { Text(member.name) },
+        headlineContent = {
+            Text(if (isOwn) stringResource(R.string.own_member_name, member.name) else member.name)
+        },
         supportingContent = {
             Text(
                 stringResource(

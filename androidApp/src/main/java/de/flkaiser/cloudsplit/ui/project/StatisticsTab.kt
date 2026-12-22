@@ -18,23 +18,36 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.flkaiser.cloudsplit.R
 import de.flkaiser.cloudsplit.data.ProjectStatistics
+import de.flkaiser.cloudsplit.domain.SpendingChart
 import de.flkaiser.cloudsplit.ui.common.Avatar
 import de.flkaiser.cloudsplit.ui.common.Format
+import java.time.LocalDate
 import java.time.YearMonth
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun StatisticsTab(stats: ProjectStatistics?, currency: String) {
+fun StatisticsTab(
+    stats: ProjectStatistics?,
+    currency: String,
+    /** Charts and the choice of a period. */
+    showCharts: Boolean = false,
+    period: StatsPeriod = StatsPeriod.All,
+    onPeriodChange: (StatsPeriod) -> Unit = {},
+) {
     if (stats == null) return
-    if (stats.billCount == 0) {
+    if (stats.billCount == 0 && period == StatsPeriod.All) {
         EmptyState(Icons.Outlined.BarChart, stringResource(R.string.stats_empty))
         return
     }
@@ -44,6 +57,16 @@ fun StatisticsTab(stats: ProjectStatistics?, currency: String) {
             .verticalScroll(rememberScrollState())
             .padding(top = 8.dp, bottom = 24.dp),
     ) {
+        if (showCharts) StatsPeriodChips(period, onPeriodChange)
+        if (stats.billCount == 0) {
+            Text(
+                stringResource(R.string.stats_empty_period),
+                textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 64.dp, horizontal = 32.dp),
+            )
+            return@Column
+        }
         Column(Modifier.fillMaxWidth().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(Format.cents(stats.totalCents, currency), style = MaterialTheme.typography.headlineMedium)
             Text(
@@ -51,6 +74,18 @@ fun StatisticsTab(stats: ProjectStatistics?, currency: String) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+
+        if (showCharts) {
+            val chart = remember(stats, period) {
+                val zone = ZoneId.systemDefault()
+                val days = period.days(LocalDate.now(zone), zone)
+                SpendingChart.of(stats.days, days?.first?.toCivilDate(), days?.second?.toCivilDate())
+            }
+            if (chart != null) {
+                SectionTitle(stringResource(R.string.stats_over_time))
+                SpendingColumns(chart, currency)
+            }
         }
 
         SectionTitle(stringResource(R.string.stats_members))
@@ -70,13 +105,18 @@ fun StatisticsTab(stats: ProjectStatistics?, currency: String) {
         }
 
         SectionTitle(stringResource(R.string.stats_categories))
+        if (showCharts) CategoryDonut(stats.categories)
         val maxCategory = stats.categories.maxOf { it.totalCents }
         stats.categories.forEach { category ->
             val name = category.name ?: stringResource(R.string.bill_category_none)
             ListItem(
                 leadingContent = { Avatar(name, category.color, emoji = category.icon?.takeIf { it.isNotBlank() }) },
                 headlineContent = { Text(name) },
-                supportingContent = { ShareBar(fraction(category.totalCents, maxCategory)) },
+                supportingContent = {
+                    // In the charts' colors, so the list is their legend.
+                    val color = if (showCharts) categoryColor(category) else MaterialTheme.colorScheme.primary
+                    ShareBar(fraction(category.totalCents, maxCategory), color)
+                },
                 trailingContent = { Amount(category.totalCents, currency, "${percent(category.totalCents, stats.totalCents)} %") },
             )
         }
@@ -110,7 +150,7 @@ private fun Amount(cents: Long, currency: String, detail: String? = null) {
 }
 
 @Composable
-private fun ShareBar(fraction: Float) {
+private fun ShareBar(fraction: Float, color: Color = MaterialTheme.colorScheme.primary) {
     Box(
         Modifier
             .padding(top = 6.dp)
@@ -124,7 +164,7 @@ private fun ShareBar(fraction: Float) {
                 .fillMaxHeight()
                 .fillMaxWidth(fraction.coerceIn(0f, 1f))
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
+                .background(color),
         )
     }
 }

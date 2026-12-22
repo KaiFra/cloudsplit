@@ -8,11 +8,13 @@ object Fixtures {
         paymentModes: String = "[]",
         currencies: String = CURRENCIES,
         shares: String = "[]",
+        accessLevel: Int = 2,
+        archivedTs: Long? = null,
     ) = """
         {"ocs":{"meta":{"status":"ok","statuscode":200,"message":"OK"},"data":{
           "id":"trip","name":"$name","email":null,"autoexport":"n","lastchanged":1700000000,
           "deletiondisabled":false,"categorysort":"a","paymentmodesort":"a","currencyname":"€",
-          "archived_ts":null,"myaccesslevel":2,"nb_bills":2,"total_spent":90.0,"nb_trashbin_bills":0,
+          "archived_ts":$archivedTs,"myaccesslevel":$accessLevel,"nb_bills":2,"total_spent":90.0,"nb_trashbin_bills":0,
           "active_members":[],
           "members":[
             {"activated":true,"userid":null,"name":"Alice","id":1,"weight":1,"color":{"r":255,"g":0,"b":16},"lastchanged":1700000000},

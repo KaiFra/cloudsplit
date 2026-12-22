@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Optional parts of the app, see Extra. -->
+<resources>
+    <string name="extras_title">Extras</string>
+    <string name="extras_hint">Anfangs ausgeblendet, damit Cloudsplit übersichtlich bleibt. Blende ein, was du brauchst; deine Auswahl bleibt gespeichert.</string>
+    <string name="action_choose_extras">Extras ein-/ausblenden</string>
+    <string name="extra_own_balance">Das bin ich</string>
+    <string name="extra_own_balance_text">Wähle, welches Mitglied du bist: Übersicht und Widget zeigen dann deinen Saldo, und neue Ausgaben zahlst du</string>
+    <string name="extra_manage_projects">Projekte verwalten</string>
+    <string name="extra_manage_projects_text">Projekte umbenennen, archivieren und löschen</string>
+    <string name="extra_statistics">Statistik nach Zeitraum</string>
+    <string name="extra_statistics_text">Einen Monat, ein Jahr oder einen Urlaub auswählen, mit Diagrammen</string>
+    <string name="extra_bill_category_text">Um welche Art von Ausgabe es geht</string>
+    <string name="extra_bill_payment_mode_text">Wie bezahlt wurde, z. B. mit Karte oder bar</string>
+    <string name="extra_bill_repeat_text">Ausgaben, die wiederkommen, wie die Miete</string>
+    <string name="extra_bill_comment">Kommentar</string>
+    <string name="extra_bill_comment_text">Notizen zu einer Ausgabe</string>
+    <string name="bill_fields_title">Felder einer Ausgabe</string>
+    <string name="action_choose_fields">Felder ein-/ausblenden</string>
+    <string name="projects_archived">Archiviert (%1$d)</string>
+    <string name="action_expand">Ausklappen</string>
+    <string name="action_collapse">Einklappen</string>
+    <string name="own_get_back">Du bekommst %1$s</string>
+    <string name="own_owe">Du schuldest %1$s</string>
+    <string name="own_get_back_label">bekommst du</string>
+    <string name="own_owe_label">schuldest du</string>
+    <string name="own_settled">Du bist quitt</string>
+    <string name="action_own_member">Das bin ich</string>
+    <string name="own_member_title">Wer bist du in diesem Projekt?</string>
+    <string name="own_member_text">Dann zeigen Übersicht und Widget deinen eigenen Saldo</string>
+    <string name="own_member_name">%1$s (du)</string>
+    <string name="action_manage_project">Projekt verwalten</string>
+    <string name="manage_project_admin">Änderungen gelten für alle im Projekt und brauchen eine Verbindung zum Server.</string>
+    <string name="manage_project_not_admin">Nur Admins des Projekts können es umbenennen, löschen oder für alle archivieren.</string>
+    <string name="project_archived">Archiviert</string>
+    <string name="action_rename">Umbenennen</string>
+    <string name="rename_project_title">Projekt umbenennen</string>
+    <string name="action_archive">Archivieren</string>
+    <string name="action_unarchive">Aus dem Archiv holen</string>
+    <string name="action_delete_project">Projekt löschen</string>
+    <string name="archive_title">Projekt archivieren?</string>
+    <string name="archive_text">Das Projekt wird in Cospend für alle archiviert. In Cloudsplit wandert es ins Archiv unter deinen Projekten, und das Widget zeigt es nicht mehr. Du kannst es jederzeit zurückholen.</string>
+    <string name="archive_text_here">Das Projekt wandert ins Archiv unter deinen Projekten, nur auf diesem Gerät, und das Widget zeigt es nicht mehr. Du kannst es jederzeit zurückholen.</string>
+    <string name="delete_project_title">„%1$s“ für alle löschen?</string>
+    <string name="delete_project_text">Das Projekt und alle seine Ausgaben werden auf dem Server gelöscht, für alle Mitglieder. Das lässt sich nicht rückgängig machen. Um es nur von diesem Gerät zu entfernen, verlasse das Projekt stattdessen.</string>
+    <string name="stats_empty_period">Keine Ausgaben in diesem Zeitraum</string>
+    <string name="stats_over_time">Verlauf</string>
+    <string name="stats_chart_description">Ausgaben von %1$s bis %2$s. Höchster Wert: %3$s mit %4$s</string>
+    <string name="period_all">Gesamt</string>
+    <string name="period_this_month">Dieser Monat</string>
+    <string name="period_last_month">Letzter Monat</string>
+    <string name="period_this_year">Dieses Jahr</string>
+    <string name="period_custom">Zeitraum</string>
+</resources>

@@ -204,4 +204,75 @@ class ProjectViewModelTest {
         assertTrue(cloud.repository.observeProjects().first().isEmpty())
         assertEquals(emptyList<String>(), cloud.requests)
     }
+
+    @Test
+    fun adminsRenameAndArchiveForEveryone() = runTest {
+        val viewModel = open(cloud.joinByAccount())
+
+        viewModel.rename("Rome")
+        assertEquals("Rome", cloud.project.name)
+        assertEquals("Rome", viewModel.project.value!!.name)
+
+        viewModel.setArchived(true)
+        assertTrue(cloud.project.archived)
+        assertTrue(viewModel.project.value!!.archived)
+        viewModel.setArchived(false)
+        assertFalse(cloud.project.archived)
+        assertFalse(viewModel.project.value!!.archived)
+        assertEquals(SyncUiState(), viewModel.sync.value)
+    }
+
+    @Test
+    fun othersArchiveOnTheirDevice() = runTest {
+        cloud.project.accessLevel = 2
+        val viewModel = open(cloud.joinByLink())
+
+        viewModel.setArchived(true)
+
+        assertTrue(viewModel.project.value!!.archivedHere)
+        assertFalse(cloud.project.archived)
+    }
+
+    @Test
+    fun deletingForEveryoneClosesTheProject() = runTest {
+        val viewModel = open(cloud.joinByLink())
+        cloud.failWith = { FakeNextcloud.OFFLINE }
+        viewModel.deleteForEveryone()
+        assertFalse(viewModel.sync.value.left)
+        assertEquals(CospendException.Kind.Network, (viewModel.sync.value.error as CospendException).kind)
+        assertEquals(1, cloud.repository.projectIds().size)
+
+        cloud.failWith = { null }
+        viewModel.deleteForEveryone()
+        assertTrue(viewModel.sync.value.left)
+        assertTrue(cloud.projects.isEmpty())
+        assertTrue(cloud.repository.projectIds().isEmpty())
+    }
+
+    @Test
+    fun statisticsCountTheChosenPeriod() = runTest {
+        cloud.project.bills += listOf(pizza, hotel.copy(timestamp = pizza.timestamp + 40 * 86_400))
+        val viewModel = open(cloud.joinByLink())
+        assertEquals(9000, viewModel.statistics.value!!.totalCents)
+
+        viewModel.setStatsPeriod(StatsPeriod.Custom(pizza.timestamp - 86_400, pizza.timestamp + 86_400))
+        assertEquals(3000, viewModel.statistics.value!!.totalCents)
+        assertEquals(listOf(3000L), viewModel.statistics.value!!.days.map { it.totalCents })
+
+        viewModel.setStatsPeriod(StatsPeriod.All)
+        assertEquals(2, viewModel.statistics.value!!.billCount)
+    }
+
+    @Test
+    fun periodsCoverWholeDays() {
+        val today = LocalDate.of(2026, 1, 15)
+        fun days(period: StatsPeriod) = period.days(today, ZoneOffset.UTC)
+        assertNull(days(StatsPeriod.All))
+        assertEquals(LocalDate.of(2026, 1, 1) to LocalDate.of(2026, 1, 31), days(StatsPeriod.ThisMonth))
+        assertEquals(LocalDate.of(2025, 12, 1) to LocalDate.of(2025, 12, 31), days(StatsPeriod.LastMonth))
+        assertEquals(LocalDate.of(2026, 1, 1) to LocalDate.of(2026, 12, 31), days(StatsPeriod.ThisYear))
+        val range = StatsPeriod.Custom(0, 2 * 86_400)
+        assertEquals(LocalDate.of(1970, 1, 1) to LocalDate.of(1970, 1, 2), days(range))
+        assertEquals(0L..172_799L, range.timestamps(today, ZoneOffset.UTC))
+    }
 }

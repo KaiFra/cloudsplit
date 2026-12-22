@@ -1,0 +1,4 @@
+-- Version 4 -> 5: archived projects, and which member the user is.
+ALTER TABLE project ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE project ADD COLUMN archived_here INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE project ADD COLUMN own_member_id INTEGER;
