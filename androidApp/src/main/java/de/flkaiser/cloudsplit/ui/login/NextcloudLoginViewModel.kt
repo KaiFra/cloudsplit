@@ -57,6 +57,7 @@ class NextcloudLoginViewModel(
     private val login: NextcloudLogin,
     private val logins: AppPasswordLogins,
     private val backgroundScope: CoroutineScope,
+    private val timeSource: TimeSource = TimeSource.Monotonic,
 ) : ViewModel() {
     private val _state = MutableStateFlow(LoginUiState())
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
@@ -83,7 +84,7 @@ class NextcloudLoginViewModel(
     }
 
     private suspend fun poll(flow: LoginFlow) {
-        val started = TimeSource.Monotonic.markNow()
+        val started = timeSource.markNow()
         var interval = POLL_INTERVAL
         while (started.elapsedNow() < LOGIN_TIMEOUT) {
             delay(interval)
