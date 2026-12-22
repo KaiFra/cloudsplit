@@ -1,5 +1,6 @@
 package de.flkaiser.cloudsplit.ui.bill
 
+import de.flkaiser.cloudsplit.ui.extras.Extra
 import de.flkaiser.cloudsplit.testing.FakeNextcloud
 import de.flkaiser.cloudsplit.testing.MainDispatcherRule
 import de.flkaiser.cloudsplit.testing.ServerBill
@@ -282,5 +283,35 @@ class EditBillViewModelTest {
         assertEquals(formatAmount(20.5), calculatedAmount("12,50+8"))
         assertEquals("12,5", calculatedAmount("12,5"))
         assertEquals("12+", calculatedAmount("12+"))
+    }
+
+    @Test
+    fun theUserPaysNewBillsIfTheyChoseTheirMember() = runTest {
+        cloud.project.bills += pizza
+        val id = cloud.joinByLink()
+        val bob = cloud.memberIds(id).getValue("Bob")
+        cloud.repository.setOwnMember(id, bob)
+
+        fun open(prefer: Boolean) =
+            EditBillViewModel(id, null, cloud.repository, appScope = main.appScope, preferOwnPayer = prefer)
+        assertEquals(bob, open(prefer = true).ui.form.payerId)
+        // With the extra hidden it's whoever paid last.
+        assertEquals(cloud.memberIds(id)["Alice"], open(prefer = false).ui.form.payerId)
+    }
+
+    @Test
+    fun hiddenFieldsShowWhenTheyHaveAValue() = runTest {
+        cloud.project.bills += pizza
+        val id = cloud.joinByLink()
+
+        assertEquals(emptySet<Extra>(), edit(id).ui.visibleFields(emptySet()))
+        assertEquals(setOf(Extra.BillRepeat), edit(id).ui.visibleFields(setOf(Extra.BillRepeat)))
+
+        val viewModel = edit(id, "Pizza")
+        val filled = setOf(Extra.BillCategory, Extra.BillPaymentMode, Extra.BillComment)
+        assertEquals(filled, viewModel.ui.visibleFields(emptySet()))
+        // Emptying a field doesn't make it vanish while editing.
+        viewModel.update { it.copy(comment = "", categoryId = null) }
+        assertEquals(filled, viewModel.ui.visibleFields(emptySet()))
     }
 }
