@@ -35,8 +35,9 @@ jobs:
           cache-provider: basic
 
       # The runner image ships the Android SDK; missing platforms are downloaded by AGP.
+      # ScreenshotTest is left out, the screenshots workflow runs it.
       - name: Run tests
-        run: ./gradlew :shared:testAndroidHostTest 2>&1 | tee -a gradle.log; exit ${PIPESTATUS[0]}
+        run: ./gradlew --continue :shared:testAndroidHostTest :androidApp:testDebugUnitTest --tests 'de.flkaiser.cloudsplit.ui.*' 2>&1 | tee -a gradle.log; exit ${PIPESTATUS[0]}
 
       # Also after failed tests, so compile errors in the app show up in the same run.
       - name: Build debug APK
@@ -64,7 +65,7 @@ jobs:
                           block.append(detail.replace("%", "%25"))
                       text = "%0A".join(block).strip()
                       print("::error title=Gradle::" + text[:3000])
-          for path in glob.glob("shared/build/test-results/**/*.xml", recursive=True):
+          for path in glob.glob("*/build/test-results/**/*.xml", recursive=True):
               for case in ET.parse(path).getroot().iter("testcase"):
                   for failure in list(case.iter("failure")) + list(case.iter("error")):
                       text = (failure.get("message") or failure.text or "").strip().replace("%", "%25")
@@ -77,7 +78,9 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: test-reports
-          path: shared/build/reports/tests/
+          path: |
+            shared/build/reports/tests/
+            androidApp/build/reports/tests/
 
       # One file named after the commit, so the download needs no unzipping.
       - name: Name APK

@@ -81,8 +81,9 @@ jobs:
           # Open-source (MIT) cache provider, the default is only a preview for private repos.
           cache-provider: basic
 
+      # ScreenshotTest is left out, the screenshots workflow runs it.
       - name: Run tests
-        run: ./gradlew :shared:testAndroidHostTest 2>&1 | tee -a gradle.log; exit ${PIPESTATUS[0]}
+        run: ./gradlew --continue :shared:testAndroidHostTest :androidApp:testDebugUnitTest --tests 'de.flkaiser.cloudsplit.ui.*' 2>&1 | tee -a gradle.log; exit ${PIPESTATUS[0]}
 
       - name: Build release APK
         env:
